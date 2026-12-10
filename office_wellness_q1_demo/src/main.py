@@ -80,7 +80,6 @@ def main():
         "请把视线移开屏幕，看向大约六米外，保持二十秒。"
     )
     wait_seconds(PAUSE_SECONDS)
-    say("现场演示跳过二十秒等待。")
 
     print(f"[{stamp()}] CORE_DEMO_2 WATER", flush=True)
     say(
