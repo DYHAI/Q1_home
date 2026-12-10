@@ -1,5 +1,5 @@
 package_name: office_wellness_q1
-version: 0.2.1
+version: 0.2.2
 description: 面向家庭办公和学习场景的办公守护者，每45分钟护眼，每小时提醒喝水，每两小时带领一分钟安全起身操。
 author: office-wellness-lab
 robot_model: q1

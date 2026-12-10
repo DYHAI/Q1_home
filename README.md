@@ -57,6 +57,14 @@ python3 pack.py office_wellness_t1_pro
 python3 pack.py office_wellness_t1_pro_demo
 ```
 
+当前四个最新 `.rpk` 已集中放在：
+
+```text
+release/rpk-2026-12-10/
+```
+
+该目录同时包含 `SHA256SUMS.txt`，可用于核对文件完整性。
+
 真机部署前请阅读 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ## 演示文件

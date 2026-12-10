@@ -141,26 +141,36 @@ def wait_seconds(seconds):
     robot.wait("time", seconds)
 
 
-def play_animation(anim_id, hold_seconds):
-    accepted = robot.play_animation(anim_id, interrupt=True)
-    print(
-        f"[{stamp()}] MOVE {anim_id} accepted={bool(accepted)}",
-        flush=True,
-    )
-    if hold_seconds:
-        wait_seconds(hold_seconds)
-
-
 def run_stand_reminder(round_number, include_eye=False, include_water=False):
     print(f"[{stamp()}] STAND_REMINDER round={round_number}", flush=True)
     say(STAND_INTRO)
     say(STRETCH_MESSAGE)
-    play_animation(STRETCH_ANIMATION, 6)
+    try:
+        accepted = robot.motion.preset("伸懒腰")
+    except Exception:
+        accepted = robot.play_animation(STRETCH_ANIMATION, interrupt=True)
+    print(f"[{stamp()}] MOTION 伸懒腰 accepted={bool(accepted)}", flush=True)
+    wait_seconds(6)
     say(SHOULDER_MESSAGE)
-    play_animation(SHOULDER_ANIMATION, 5)
+    try:
+        accepted = robot.motion.preset("挥手")
+    except Exception:
+        accepted = robot.play_animation(SHOULDER_ANIMATION, interrupt=True)
+    print(f"[{stamp()}] MOTION 挥手 accepted={bool(accepted)}", flush=True)
+    wait_seconds(5)
     say(NECK_MESSAGE)
-    play_animation(NECK_ANIMATION, 4)
-    play_animation(ENCOURAGE_ANIMATION, 4)
+    try:
+        accepted = robot.motion.preset("开心")
+    except Exception:
+        accepted = robot.play_animation(NECK_ANIMATION, interrupt=True)
+    print(f"[{stamp()}] MOTION 开心 accepted={bool(accepted)}", flush=True)
+    wait_seconds(4)
+    try:
+        accepted = robot.motion.preset("任务完成")
+    except Exception:
+        accepted = robot.play_animation(ENCOURAGE_ANIMATION, interrupt=True)
+    print(f"[{stamp()}] MOTION 任务完成 accepted={bool(accepted)}", flush=True)
+    wait_seconds(4)
     if include_water:
         print(
             f"[{stamp()}] WATER_REMINDER bundled_with_stand=True",

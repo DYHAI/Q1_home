@@ -28,10 +28,10 @@ class OfficeWellnessDemoTest(unittest.TestCase):
         self.assertIn("CORE_DEMO_1 EYE_REST", output)
         self.assertIn("CORE_DEMO_2 WATER", output)
         self.assertIn("CORE_DEMO_3 STAND_AND_MOVE", output)
-        self.assertIn("MOVE 3010", output)
-        self.assertIn("MOVE 3004", output)
-        self.assertIn("MOVE 3001", output)
-        self.assertIn("MOVE 3008", output)
+        self.assertIn("PRESET 伸懒腰", output)
+        self.assertIn("PRESET 挥手", output)
+        self.assertIn("PRESET 开心", output)
+        self.assertIn("PRESET 任务完成", output)
         self.assertIn("DEMO_DONE", output)
 
 

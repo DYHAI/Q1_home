@@ -1,5 +1,5 @@
 package_name: office_wellness_q1_demo
-version: 0.2.1
+version: 0.2.2
 description: 办公守护者现场演示版，立即依次展示护眼、喝水和起身操三项核心功能。
 author: office-wellness-lab
 robot_model: q1

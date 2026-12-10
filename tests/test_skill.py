@@ -43,10 +43,10 @@ class OfficeWellnessSimulationTest(unittest.TestCase):
         self.assertIn("WATER_REMINDER", output)
         self.assertIn("EYE_REMINDER", output)
         self.assertIn("STAND_REMINDER", output)
-        self.assertIn("MOVE 3010", output)
-        self.assertIn("MOVE 3004", output)
-        self.assertIn("MOVE 3001", output)
-        self.assertIn("MOVE 3008", output)
+        self.assertIn("PRESET 伸懒腰", output)
+        self.assertIn("PRESET 挥手", output)
+        self.assertIn("PRESET 开心", output)
+        self.assertIn("PRESET 任务完成", output)
         self.assertIn("WELLNESS_SESSION_DONE", output)
 
 

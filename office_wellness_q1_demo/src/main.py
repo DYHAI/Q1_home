@@ -61,10 +61,29 @@ def wait_seconds(seconds):
     robot.wait("time", seconds)
 
 
-def play_animation(anim_id):
-    accepted = robot.play_animation(anim_id, interrupt=True)
+def play_stage_motion(stage):
+    try:
+        if stage == "stretch":
+            accepted = robot.motion.preset("伸懒腰")
+        elif stage == "shoulder":
+            accepted = robot.motion.preset("挥手")
+        elif stage == "neck":
+            accepted = robot.motion.preset("开心")
+        else:
+            accepted = robot.motion.preset("任务完成")
+    except Exception:
+        fallback_ids = {
+            "stretch": STRETCH_ANIMATION,
+            "shoulder": SHOULDER_ANIMATION,
+            "neck": NECK_ANIMATION,
+            "finish": ENCOURAGE_ANIMATION,
+        }
+        accepted = robot.play_animation(
+            fallback_ids[stage],
+            interrupt=True,
+        )
     print(
-        f"[{stamp()}] MOVE {anim_id} accepted={bool(accepted)}",
+        f"[{stamp()}] MOTION {stage} accepted={bool(accepted)}",
         flush=True,
     )
     wait_seconds(PAUSE_SECONDS)
@@ -94,12 +113,12 @@ def main():
         "现场快速演示伸懒腰、肩部活动、颈部放松和完成反馈。"
     )
     say("先伸个懒腰。双手向上，慢慢伸展。")
-    play_animation(STRETCH_ANIMATION)
+    play_stage_motion("stretch")
     say("现在放松肩膀，向前和向后做肩部绕环。")
-    play_animation(SHOULDER_ANIMATION)
+    play_stage_motion("shoulder")
     say("最后轻轻向左、向右转头，放松颈部。")
-    play_animation(NECK_ANIMATION)
-    play_animation(ENCOURAGE_ANIMATION)
+    play_stage_motion("neck")
+    play_stage_motion("finish")
     say("三项核心功能演示完成。")
     print(f"[{stamp()}] DEMO_DONE", flush=True)
 
