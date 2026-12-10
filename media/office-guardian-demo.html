@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Q1 全身动作渲染</title>
+  <style>
+    :root {
+      --bg: #07110e;
+      --ink: #f5f7f4;
+      --muted: #9caaa3;
+      --mint: #baf2ce;
+      --amber: #f2c17b;
+      --line: rgba(236, 246, 240, 0.16);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Arial Unicode MS", sans-serif;
+    }
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(102, 216, 154, .18), transparent 31%),
+        radial-gradient(circle at 18% 80%, rgba(241, 192, 122, .08), transparent 30%),
+        linear-gradient(150deg, #07110e, #0b1914 64%, #111c17);
+    }
+    .grid {
+      position: absolute;
+      inset: 0;
+      opacity: .18;
+      background-image:
+        linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.6), transparent 85%);
+    }
+    .brand {
+      position: absolute;
+      top: 32px;
+      left: 44px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      letter-spacing: .17em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .brand i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 0 6px rgba(186,242,206,.1);
+    }
+    .brand b {
+      width: 28px;
+      height: 1px;
+      background: var(--line);
+    }
+    .copy {
+      position: absolute;
+      top: 84px;
+      left: 44px;
+      width: 310px;
+    }
+    .kicker {
+      color: var(--mint);
+      font-size: 12px;
+      letter-spacing: .14em;
+    }
+    h1 {
+      margin: 16px 0 0;
+      font-size: 46px;
+      line-height: 1.06;
+      letter-spacing: -.045em;
+      font-weight: 500;
+    }
+    .copy p {
+      margin: 18px 0 0;
+      color: #b4c2ba;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .phase-panel {
+      position: absolute;
+      right: 44px;
+      top: 84px;
+      width: 285px;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(6, 17, 12, .62);
+      backdrop-filter: blur(12px);
+    }
+    .phase-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .12em;
+    }
+    .phase-head strong {
+      color: var(--amber);
+      font-weight: 500;
+    }
+    .phase-name {
+      margin-top: 22px;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+    .phase-detail {
+      margin-top: 10px;
+      color: #aebcb4;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .progress {
+      height: 2px;
+      margin-top: 22px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(255,255,255,.09);
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--mint), var(--amber));
+    }
+    .robot-wrap {
+      position: absolute;
+      left: 50%;
+      top: 51%;
+      width: 430px;
+      height: 610px;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 28px 32px rgba(0,0,0,.44));
+    }
+    .halo {
+      position: absolute;
+      left: 50%;
+      bottom: 26px;
+      width: 560px;
+      height: 94px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(111, 218, 158, .23), rgba(102, 182, 139, .07) 45%, transparent 70%);
+      filter: blur(9px);
+    }
+    .floor-ring {
+      position: absolute;
+      left: 50%;
+      bottom: 49px;
+      width: 375px;
+      height: 52px;
+      transform: translateX(-50%);
+      border: 1px solid rgba(186, 242, 206, .2);
+      border-radius: 50%;
+    }
+    svg {
+      position: absolute;
+      left: 50%;
+      bottom: 54px;
+      width: 390px;
+      height: 550px;
+      transform: translateX(-50%);
+      overflow: visible;
+    }
+    .caption {
+      position: absolute;
+      right: 44px;
+      bottom: 42px;
+      color: #809188;
+      font-size: 11px;
+      letter-spacing: .04em;
+      text-align: right;
+      line-height: 1.6;
+    }
+    .subtitle {
+      position: absolute;
+      left: 50%;
+      bottom: 34px;
+      width: min(700px, 58vw);
+      transform: translateX(-50%);
+      padding: 12px 18px;
+      border-radius: 12px;
+      background: rgba(4, 13, 9, .72);
+      color: #eef5f0;
+      font-size: 15px;
+      line-height: 1.55;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      transition: opacity .2s linear;
+    }
+    .subtitle.visible { opacity: 1; }
+    .water-cue {
+      position: absolute;
+      right: 376px;
+      top: 295px;
+      width: 52px;
+      height: 72px;
+      border: 2px solid rgba(186, 242, 206, .62);
+      border-top: 0;
+      border-radius: 5px 5px 14px 14px;
+      background: linear-gradient(to top, rgba(107, 219, 159, .24) 0 64%, transparent 64%);
+      opacity: 0;
+      transition: opacity .2s linear;
+    }
+    .water-cue.visible {
+      opacity: 1;
+      animation: water-pulse 1.8s ease-in-out infinite;
+    }
+    .eye-cue {
+      position: absolute;
+      left: 52px;
+      top: 50%;
+      width: 230px;
+      min-height: 190px;
+      padding: 24px;
+      transform: translateY(-38%);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(5, 15, 10, .76);
+      opacity: 0;
+      transition: opacity .15s linear;
+    }
+    .eye-cue.visible { opacity: 1; }
+    .eye-cue-label {
+      color: var(--mint);
+      font-size: 11px;
+      letter-spacing: .13em;
+    }
+    .eye-cue-value {
+      margin-top: 22px;
+      font-size: 64px;
+      line-height: .9;
+      letter-spacing: -.055em;
+    }
+    .eye-cue-unit {
+      margin-left: 7px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .eye-cue-detail {
+      margin-top: 20px;
+      color: #aabbb1;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    @keyframes water-pulse {
+      50% { transform: translateY(-6px); }
+    }
+    .scanline {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: 560px;
+      height: 1px;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, transparent, rgba(186,242,206,.2), transparent);
+      opacity: .45;
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="q1-fullbody-stage">
+    <div class="grid"></div>
+    <div class="brand"><i></i><span>Primebot Q1</span><b></b><span>Office guardian demo</span></div>
+    <div class="copy">
+      <div class="kicker">OFFICE GUARDIAN · SKILL DEMO</div>
+      <h1>办公守护者<br>全身动作演示</h1>
+      <p>由实际 Skill 的语音和动画事件逐帧驱动。护眼、补水和起身提醒共同组成一天的工作节奏。</p>
+    </div>
+    <div class="eye-cue" id="eye-cue">
+      <div class="eye-cue-label">LOOK FAR · 6 METRES</div>
+      <div class="eye-cue-value"><span id="eye-seconds">20</span><span class="eye-cue-unit">秒</span></div>
+      <div class="eye-cue-detail">眼睛放松，轻轻眨眼<br>机器人负责计时</div>
+    </div>
+    <div class="water-cue" id="water-cue" aria-hidden="true"></div>
+    <div class="subtitle" id="subtitle" aria-live="polite"></div>
+    <div class="phase-panel">
+      <div class="phase-head"><span id="phase-index">01 / 06</span><strong id="phase-time">00:00</strong></div>
+      <div class="phase-name" id="phase-name">站稳，呼吸</div>
+      <div class="phase-detail" id="phase-detail">完整全身入镜，镜头准备。</div>
+      <div class="progress" aria-hidden="true"><div class="progress-bar" id="phase-progress"></div></div>
+    </div>
+    <div class="scanline"></div>
+    <div class="robot-wrap">
+      <div class="halo"></div>
+      <div class="floor-ring"></div>
+      <svg viewBox="0 0 500 700" role="img" aria-label="Q1 机器人完整全身动作概念渲染">
+        <defs>
+          <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fffaf7"/>
+            <stop offset=".35" stop-color="#f2dedc"/>
+            <stop offset=".72" stop-color="#d9b9b8"/>
+            <stop offset="1" stop-color="#a87e82"/>
+          </linearGradient>
+          <linearGradient id="shellDark" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#e8d2d0"/>
+            <stop offset="1" stop-color="#b38b8d"/>
+          </linearGradient>
+          <linearGradient id="joint" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#6c6264"/>
+            <stop offset=".5" stop-color="#2f292c"/>
+            <stop offset="1" stop-color="#161417"/>
+          </linearGradient>
+          <radialGradient id="face" cx="35%" cy="20%" r="80%">
+            <stop offset="0" stop-color="#4c5053"/>
+            <stop offset=".45" stop-color="#22272a"/>
+            <stop offset="1" stop-color="#0a0d0f"/>
+          </radialGradient>
+          <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="6"/>
+          </filter>
+          <filter id="bloom" x="-100%" y="-100%" width="300%" height="300%">
+            <feGaussianBlur stdDeviation="5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <ellipse cx="250" cy="659" rx="105" ry="14" fill="rgba(0,0,0,.42)" filter="url(#soft)"/>
+
+        <g id="robot-body">
+          <g id="head-group">
+            <ellipse cx="250" cy="101" rx="53" ry="62" fill="url(#shell)" stroke="rgba(83,55,61,.22)" stroke-width="2"/>
+            <rect x="216" y="67" width="69" height="77" rx="34" fill="url(#face)"/>
+            <ellipse cx="250" cy="101" rx="25" ry="31" fill="#1c2022" opacity=".9"/>
+            <circle cx="239" cy="97" r="4.5" fill="#baf2ce" filter="url(#bloom)"/>
+            <circle cx="261" cy="97" r="4.5" fill="#baf2ce" filter="url(#bloom)"/>
+            <path d="M238 115 Q250 121 262 115" fill="none" stroke="#baf2ce" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+            <ellipse cx="250" cy="151" rx="24" ry="9" fill="url(#joint)" opacity=".85"/>
+            <path d="M218 62 Q229 34 250 31 Q273 34 282 63" fill="none" stroke="rgba(255,255,255,.26)" stroke-width="2.5"/>
+          </g>
+
+          <path d="M195 160 Q250 139 305 160 L321 288 Q316 344 250 358 Q184 344 179 288 Z" fill="url(#shell)" stroke="rgba(74,50,55,.24)" stroke-width="2.2"/>
+          <path d="M205 181 Q233 168 250 168 Q267 168 295 181" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3" opacity=".5"/>
+          <rect x="232" y="243" width="36" height="48" rx="18" fill="rgba(86,61,67,.16)" stroke="rgba(83,55,61,.16)"/>
+          <circle cx="250" cy="265" r="5" fill="#baf2ce" opacity=".7" filter="url(#bloom)"/>
+          <path d="M195 313 Q250 339 305 313" fill="none" stroke="rgba(74,50,55,.28)" stroke-width="2"/>
+          <ellipse cx="250" cy="359" rx="54" ry="18" fill="url(#joint)" opacity=".9"/>
+
+          <g id="left-arm" transform="translate(191 175)">
+            <g id="left-upper">
+              <ellipse cx="0" cy="9" rx="25" ry="23" fill="url(#joint)"/>
+              <rect x="-18" y="7" width="36" height="104" rx="18" fill="url(#shellDark)" stroke="rgba(82,51,57,.22)" stroke-width="2"/>
+              <ellipse cx="0" cy="112" rx="19" ry="18" fill="url(#joint)"/>
+              <g id="left-lower" transform="translate(0 112)">
+                <rect x="-15" y="0" width="30" height="101" rx="15" fill="url(#shell)" stroke="rgba(82,51,57,.22)" stroke-width="2"/>
+                <ellipse cx="0" cy="101" rx="17" ry="16" fill="url(#shellDark)"/>
+                <path d="M-15 113 Q0 137 15 113 Q8 147 0 151 Q-8 147 -15 113Z" fill="url(#shell)" stroke="rgba(82,51,57,.22)" stroke-width="1.7"/>
+              </g>
+            </g>
+          </g>
+
+          <g id="right-arm" transform="translate(309 175)">
+            <g id="right-upper">
+              <ellipse cx="0" cy="9" rx="25" ry="23" fill="url(#joint)"/>
+              <rect x="-18" y="7" width="36" height="104" rx="18" fill="url(#shellDark)" stroke="rgba(82,51,57,.22)" stroke-width="2"/>
+              <ellipse cx="0" cy="112" rx="19" ry="18" fill="url(#joint)"/>
+              <g id="right-lower" transform="translate(0 112)">
+                <rect x="-15" y="0" width="30" height="101" rx="15" fill="url(#shell)" stroke="rgba(82,51,57,.22)" stroke-width="2"/>
+                <ellipse cx="0" cy="101" rx="17" ry="16" fill="url(#shellDark)"/>
+                <path d="M-15 113 Q0 137 15 113 Q8 147 0 151 Q-8 147 -15 113Z" fill="url(#shell)" stroke="rgba(82,51,57,.22)" stroke-width="1.7"/>
+              </g>
+            </g>
+          </g>
+
+          <g id="left-leg" transform="translate(219 371)">
+            <ellipse cx="0" cy="2" rx="31" ry="22" fill="url(#joint)"/>
+            <rect x="-24" y="0" width="48" height="138" rx="23" fill="url(#shell)" stroke="rgba(82,51,57,.23)" stroke-width="2"/>
+            <path d="M-13 16 Q-3 10 9 18" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" opacity=".45"/>
+            <ellipse cx="0" cy="139" rx="27" ry="23" fill="url(#joint)"/>
+            <g id="left-shin" transform="translate(0 139)">
+              <rect x="-21" y="0" width="42" height="120" rx="21" fill="url(#shell)" stroke="rgba(82,51,57,.23)" stroke-width="2"/>
+              <ellipse cx="0" cy="116" rx="25" ry="18" fill="url(#shellDark)"/>
+              <path d="M-20 129 Q-7 151 23 151 L33 143 Q32 132 15 127 L-8 123Z" fill="url(#shell)" stroke="rgba(82,51,57,.24)" stroke-width="1.8"/>
+            </g>
+          </g>
+
+          <g id="right-leg" transform="translate(281 371)">
+            <ellipse cx="0" cy="2" rx="31" ry="22" fill="url(#joint)"/>
+            <rect x="-24" y="0" width="48" height="138" rx="23" fill="url(#shell)" stroke="rgba(82,51,57,.23)" stroke-width="2"/>
+            <path d="M-13 16 Q-3 10 9 18" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" opacity=".45"/>
+            <ellipse cx="0" cy="139" rx="27" ry="23" fill="url(#joint)"/>
+            <g id="right-shin" transform="translate(0 139)">
+              <rect x="-21" y="0" width="42" height="120" rx="21" fill="url(#shell)" stroke="rgba(82,51,57,.23)" stroke-width="2"/>
+              <ellipse cx="0" cy="116" rx="25" ry="18" fill="url(#shellDark)"/>
+              <path d="M-20 129 Q-7 151 23 151 L33 143 Q32 132 15 127 L-8 123Z" fill="url(#shell)" stroke="rgba(82,51,57,.24)" stroke-width="1.8"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div class="caption">Q1 · OFFICE GUARDIAN<br>SKILL-DRIVEN DEMO</div>
+  </main>
+  <script>
+    const stage = document.getElementById("q1-fullbody-stage");
+    const body = document.getElementById("robot-body");
+    const head = document.getElementById("head-group");
+    const leftArm = document.getElementById("left-arm");
+    const rightArm = document.getElementById("right-arm");
+    const leftLower = document.getElementById("left-lower");
+    const rightLower = document.getElementById("right-lower");
+    const leftLeg = document.getElementById("left-leg");
+    const rightLeg = document.getElementById("right-leg");
+    const phaseIndex = document.getElementById("phase-index");
+    const phaseTime = document.getElementById("phase-time");
+    const phaseName = document.getElementById("phase-name");
+    const phaseDetail = document.getElementById("phase-detail");
+    const phaseProgress = document.getElementById("phase-progress");
+    const subtitle = document.getElementById("subtitle");
+    const waterCue = document.getElementById("water-cue");
+    const eyeCue = document.getElementById("eye-cue");
+    const eyeSeconds = document.getElementById("eye-seconds");
+
+    const SKILL_PAYLOAD = {"generated_at":"2026-12-09T11:49:28.078522+00:00","skill":"office_wellness_q1","source":"/Users/dingding/Desktop/仓库/office_wellness_q1/src/main.py","duration":89.52,"events":[{"type":"say","t":0.0,"duration":7.5,"text":"办公守护者已启动。我会每小时提醒你喝水，每两小时带你做一分钟起身操，每四十五分钟提醒你看一次远处。"},{"type":"say_end","t":7.56,"text":"办公守护者已启动。我会每小时提醒你喝水，每两小时带你做一分钟起身操，每四十五分钟提醒你看一次远处。"},{"type":"say","t":7.56,"duration":7.2,"text":"护眼提醒。请把视线从屏幕移开，看向大约六米外的地方。眼睛放松，保持二十秒，也可以轻轻眨眼。"},{"type":"say_end","t":14.88,"text":"护眼提醒。请把视线从屏幕移开，看向大约六米外的地方。眼睛放松，保持二十秒，也可以轻轻眨眼。"},{"type":"say","t":34.88,"duration":2.08,"text":"二十秒到了，可以继续工作。"},{"type":"say_end","t":37.04,"text":"二十秒到了，可以继续工作。"},{"type":"say","t":37.04,"duration":6.24,"text":"你已经连续工作一段时间了。请站起来，双脚与肩同宽，离开桌面，和我一起活动一下。"},{"type":"say_end","t":43.4,"text":"你已经连续工作一段时间了。请站起来，双脚与肩同宽，离开桌面，和我一起活动一下。"},{"type":"say","t":43.4,"duration":6.08,"text":"先伸个懒腰。双手向上，吸气，保持三秒，然后慢慢放下。动作不舒服时请立即停止。"},{"type":"say_end","t":49.52,"text":"先伸个懒腰。双手向上，吸气，保持三秒，然后慢慢放下。动作不舒服时请立即停止。"},{"type":"animation","t":49.52,"id":3010,"interrupt":true,"duration":6.0},{"type":"say","t":55.52,"duration":5.6,"text":"现在放松肩膀，向前慢慢画五圈，再向后画五圈。不要耸肩，也不要快速甩动。"},{"type":"say_end","t":61.16,"text":"现在放松肩膀，向前慢慢画五圈，再向后画五圈。不要耸肩，也不要快速甩动。"},{"type":"animation","t":61.16,"id":3004,"interrupt":true,"duration":5.0},{"type":"say","t":66.16,"duration":5.92,"text":"最后轻轻向左转头，停三秒，再向右转头，停三秒。保持肩膀放松，不要用力扳头。"},{"type":"say_end","t":72.16,"text":"最后轻轻向左转头，停三秒，再向右转头，停三秒。保持肩膀放松，不要用力扳头。"},{"type":"animation","t":72.16,"id":3001,"interrupt":true,"duration":4.0},{"type":"animation","t":76.16,"id":3008,"interrupt":true,"duration":4.0},{"type":"say","t":80.16,"duration":4.32,"text":"一分钟起身操完成。喝几口水，活动一下手腕，再继续工作。"},{"type":"say_end","t":84.48,"text":"一分钟起身操完成。喝几口水，活动一下手腕，再继续工作。"},{"type":"say","t":84.48,"duration":3.84,"text":"本次办公守护结束。站起来活动一下，我们下次继续。"},{"type":"say_end","t":88.32,"text":"本次办公守护结束。站起来活动一下，我们下次继续。"}],"animations":[3010,3004,3001,3008]};
+    const EVENTS = SKILL_PAYLOAD.events || [];
+    const DURATION = Math.max(1, SKILL_PAYLOAD.duration || 1);
+    const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+    const ease = (v) => {
+      const x = clamp(v);
+      return x * x * (3 - 2 * x);
+    };
+    const segment = (t, start, end) => clamp((t - start) / (end - start));
+
+    function setTransform(el, value) {
+      el.setAttribute("transform", value);
+    }
+
+    function activeSpeech(t) {
+      let current = null;
+      for (const event of EVENTS) {
+        if (event.type === "say" && t >= event.t && t < event.t + event.duration) {
+          current = event;
+        }
+      }
+      return current;
+    }
+
+    function activeAnimation(t, id) {
+      let current = null;
+      for (const event of EVENTS) {
+        if (
+          event.type === "animation" &&
+          event.id === id &&
+          t >= event.t &&
+          t < event.t + event.duration
+        ) {
+          current = event;
+        }
+      }
+      return current;
+    }
+
+    function actionAmount(t, event) {
+      if (!event) return 0;
+      const p = clamp((t - event.t) / event.duration);
+      if (p < 0.18) return ease(p / 0.18);
+      if (p > 0.78) return 1 - ease((p - 0.78) / 0.22);
+      return 1;
+    }
+
+    function eyeRestRemaining(t) {
+      let start = null;
+      let finish = null;
+      for (const event of EVENTS) {
+        if (event.type !== "say") continue;
+        if (start === null && event.text.includes("护眼提醒")) {
+          start = event.t + event.duration;
+        } else if (start !== null && event.text.includes("二十秒到了")) {
+          finish = event.t;
+          break;
+        }
+      }
+      if (start === null || finish === null || t < start || t >= finish) return null;
+      return Math.max(0, Math.ceil(finish - t));
+    }
+
+    function describePhase(t, speech, eyeRemaining) {
+      const text = speech?.text || "";
+      if (eyeRemaining !== null) return ["护眼休息", `看向约 6 米外 · 剩余 ${eyeRemaining} 秒`];
+      if (text.includes("护眼提醒")) return ["护眼提醒", "视线离开屏幕，准备开始计时"];
+      if (activeAnimation(t, 3008)) return ["完成反馈", "MOVE 3008 · 动作已受理"];
+      if (activeAnimation(t, 3010)) return ["伸懒腰动作", "MOVE 3010 · 动作执行中"];
+      if (activeAnimation(t, 3004)) return ["肩部活动", "MOVE 3004 · 动作执行中"];
+      if (activeAnimation(t, 3001)) return ["颈部放松", "MOVE 3001 · 动作执行中"];
+      if (text.includes("伸个懒腰")) return ["伸懒腰", "双臂向上舒展，保持上身稳定"];
+      if (text.includes("放松肩膀")) return ["肩部绕环", "肩肘协同，完成轻柔画圈"];
+      if (text.includes("转头")) return ["放松颈部", "头部缓慢转动，肩膀放松"];
+      if (text.includes("请喝几口水")) return ["补水提醒", "语音提醒喝水，不操作水杯"];
+      if (text.includes("站起来")) return ["久坐提醒", "邀请用户起身并离开桌面"];
+      if (text.includes("已完成") || text.includes("完成")) return ["完成起身操", "语音反馈动作流程已完成"];
+      if (text.includes("守护结束")) return ["会话结束", "回归稳定站姿，等待下一次任务"];
+      if (text.includes("守护已启动")) return ["技能启动", "main.py 开始计时并接入机器人接口"];
+      return ["待机", "完整全身入镜，保持稳定站姿"];
+    }
+
+    function renderAt(t) {
+      const speech = activeSpeech(t);
+      const eyeRemaining = eyeRestRemaining(t);
+      const stretchEvent = activeAnimation(t, 3010);
+      const encourageEvent = activeAnimation(t, 3008);
+      const waveEvent = activeAnimation(t, 3001);
+      const sideEvent = activeAnimation(t, 3004);
+      const stretch = actionAmount(t, stretchEvent);
+      const encourage = actionAmount(t, encourageEvent);
+      const wave = actionAmount(t, waveEvent);
+      const side = actionAmount(t, sideEvent);
+      const neckSpeech = speech?.text.includes("转头") ? speech : null;
+      const waterSpeech = speech?.text.includes("请喝几口水") ? speech : null;
+      const neck = neckSpeech ? 1 : 0;
+      const breath = Math.sin(t * 1.8) * 2.4;
+      const sway = Math.sin(t * 0.72) * 2.1;
+
+      const beat = Math.sin(t * 7.2);
+      const leftShoulder = -4 + stretch * 150 + side * 86 + wave * (34 + 24 * beat);
+      const rightShoulder = 4 - stretch * 150 - side * 86 - wave * (34 - 24 * beat);
+      const leftElbow = 3 + stretch * 10 + side * 35 + wave * (18 + 12 * beat);
+      const rightElbow = -3 - stretch * 10 - side * 35 - wave * (18 - 12 * beat);
+
+      const waveAngle = Math.sin(t * 8.5) * 17 * encourage;
+      if (encourage > .01) {
+        setTransform(rightArm, `translate(309 175) rotate(${-128 * encourage})`);
+        setTransform(rightLower, `translate(0 112) rotate(${-25 * encourage + waveAngle})`);
+      } else {
+        setTransform(rightArm, `translate(309 175) rotate(${rightShoulder})`);
+        setTransform(rightLower, `translate(0 112) rotate(${rightElbow})`);
+      }
+      setTransform(leftArm, `translate(191 175) rotate(${leftShoulder})`);
+      setTransform(leftLower, `translate(0 112) rotate(${leftElbow})`);
+
+      const neckElapsed = neckSpeech ? t - neckSpeech.t : 0;
+      const neckSwing = neck ? Math.sin(neckElapsed * 1.55) * 15 : 0;
+      setTransform(
+        head,
+        `translate(250 101) rotate(${Math.sin(t * 1.1) * 1.5 + neckSwing}) translate(-250 -101)`
+      );
+      setTransform(body, `translate(${sway} ${breath - stretch * 7})`);
+      setTransform(leftLeg, `translate(219 ${371 - stretch * 1.5})`);
+      setTransform(rightLeg, `translate(281 ${371 - stretch * 1.5})`);
+
+      const [name, detail] = describePhase(t, speech, eyeRemaining);
+      const minutes = Math.floor(t / 60);
+      const seconds = Math.floor(t % 60);
+      phaseIndex.textContent = eyeRemaining !== null
+        ? "EYE REST"
+        : activeAnimation(t, 3010)
+        ? "MOVE 3010"
+        : activeAnimation(t, 3008)
+          ? "MOVE 3008"
+          : activeAnimation(t, 3004)
+            ? "MOVE 3004"
+            : activeAnimation(t, 3001)
+              ? "MOVE 3001"
+          : "SKILL EVENT";
+      phaseTime.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+      phaseName.textContent = name;
+      phaseDetail.textContent = detail;
+      phaseProgress.style.width = `${clamp(t / DURATION) * 100}%`;
+      subtitle.textContent = speech ? speech.text : "";
+      subtitle.style.opacity = "1";
+      subtitle.style.display = speech ? "block" : "none";
+      eyeCue.classList.toggle("visible", false);
+      eyeCue.style.display = eyeRemaining !== null ? "block" : "none";
+      eyeCue.style.opacity = eyeRemaining !== null ? "1" : "0";
+      eyeSeconds.textContent = eyeRemaining === null ? "20" : String(eyeRemaining);
+      waterCue.style.opacity = waterSpeech ? "1" : "0";
+      waterCue.classList.toggle("visible", Boolean(waterSpeech));
+      stage.style.backgroundPosition = `${50 + Math.sin(t * .18) * 2}% 50%`;
+    }
+
+    window.renderAt = renderAt;
+    window.VIDEO_DURATION = DURATION;
+    renderAt(0);
+  </script>
+</body>
+</html>
