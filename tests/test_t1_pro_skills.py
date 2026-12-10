@@ -43,8 +43,8 @@ class T1ProSkillTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("T1_PRO_START form=quadruped", result.stdout)
-        for action in (43, 1, 26, 7):
-            self.assertIn(f"MOVE {action}", result.stdout)
+        for action_name in ("四足伸展", "右手挥手", "左手挥手", "四足舞蹈"):
+            self.assertIn(f"PRESET {action_name}", result.stdout)
 
     def test_biped_production_actions(self):
         result = run_simulation(
@@ -62,8 +62,8 @@ class T1ProSkillTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("T1_PRO_START form=biped", result.stdout)
-        for action in (43, 1, 26, 31):
-            self.assertIn(f"MOVE {action}", result.stdout)
+        for action_name in ("双手开心", "右手挥手", "双手讲解", "双手比心"):
+            self.assertIn(f"PRESET {action_name}", result.stdout)
 
     def test_live_demo_sequence(self):
         result = run_simulation(DEMO, "--t1-form", "biped")
@@ -71,8 +71,8 @@ class T1ProSkillTest(unittest.TestCase):
         self.assertIn("CORE_DEMO_1 EYE_REST", result.stdout)
         self.assertIn("CORE_DEMO_2 WATER", result.stdout)
         self.assertIn("CORE_DEMO_3 STAND_AND_MOVE", result.stdout)
-        for action in (43, 1, 26, 31):
-            self.assertIn(f"MOVE {action}", result.stdout)
+        for action_name in ("双手开心", "右手挥手", "双手讲解", "双手比心"):
+            self.assertIn(f"PRESET {action_name}", result.stdout)
         self.assertIn("DEMO_DONE", result.stdout)
 
 

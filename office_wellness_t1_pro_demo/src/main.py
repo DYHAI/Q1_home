@@ -62,16 +62,43 @@ def current_t1_form():
     return "quadruped" if "quadruped" in str(value).lower() else "biped"
 
 
-def animation_plan(form):
-    if form == "quadruped":
-        return [43, 1, 26, 7]
-    return [43, 1, 26, 31]
-
-
-def play_animation(anim_id):
-    accepted = robot.play_animation(anim_id, interrupt=True)
+def play_stage_motion(form, stage):
+    try:
+        if form == "quadruped":
+            if stage == "stretch":
+                accepted = robot.motion.preset("四足伸展")
+            elif stage == "shoulder":
+                accepted = robot.motion.preset("右手挥手")
+            elif stage == "neck":
+                accepted = robot.motion.preset("左手挥手")
+            else:
+                accepted = robot.motion.preset("四足舞蹈")
+        else:
+            if stage == "stretch":
+                accepted = robot.motion.preset("双手开心")
+            elif stage == "shoulder":
+                accepted = robot.motion.preset("右手挥手")
+            elif stage == "neck":
+                accepted = robot.motion.preset("双手讲解")
+            else:
+                accepted = robot.motion.preset("双手比心")
+    except Exception:
+        fallback_ids = {
+            "quadruped": [43, 1, 26, 7],
+            "biped": [43, 1, 26, 31],
+        }
+        index = {
+            "stretch": 0,
+            "shoulder": 1,
+            "neck": 2,
+            "finish": 3,
+        }[stage]
+        accepted = robot.play_animation(
+            fallback_ids[form][index],
+            interrupt=True,
+        )
     print(
-        f"[{stamp()}] MOVE {anim_id} accepted={bool(accepted)}",
+        f"[{stamp()}] MOTION {form}/{stage} accepted={bool(accepted)}",
         flush=True,
     )
     wait_seconds(PAUSE_SECONDS)
@@ -79,7 +106,6 @@ def play_animation(anim_id):
 
 def main():
     form = current_t1_form()
-    actions = animation_plan(form)
     print(f"[{stamp()}] T1_PRO_FINAL_DEMO_START form={form}", flush=True)
     say("办公守护者 T1 Pro 现场演示开始。接下来依次展示三项核心功能。")
 
@@ -102,12 +128,12 @@ def main():
         "功能三，起身操。现场依次演示伸懒腰、肩部活动、颈部放松和完成反馈。"
     )
     say("先伸个懒腰，慢慢伸展身体。")
-    play_animation(actions[0])
+    play_stage_motion(form, "stretch")
     say("现在放松肩膀，做肩部活动。")
-    play_animation(actions[1])
+    play_stage_motion(form, "shoulder")
     say("最后轻轻向左、向右转头，放松颈部。")
-    play_animation(actions[2])
-    play_animation(actions[3])
+    play_stage_motion(form, "neck")
+    play_stage_motion(form, "finish")
     say("三项核心功能演示完成。")
     print(f"[{stamp()}] DEMO_DONE", flush=True)
 

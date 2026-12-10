@@ -109,22 +109,50 @@ def current_t1_form():
     return "quadruped" if "quadruped" in text else "biped"
 
 
-def animation_plan(form):
-    if form == "quadruped":
-        # T1 quadruped mode supports 1, 7, 26, and 43.
-        return {
-            "stretch": 43,
-            "shoulder": 1,
-            "neck": 26,
-            "finish": 7,
+def play_stage_motion(form, stage):
+    """Prefer the modern named-motion API and retain ID fallback."""
+    try:
+        if form == "quadruped":
+            if stage == "stretch":
+                accepted = robot.motion.preset("四足伸展")
+            elif stage == "shoulder":
+                accepted = robot.motion.preset("右手挥手")
+            elif stage == "neck":
+                accepted = robot.motion.preset("左手挥手")
+            else:
+                accepted = robot.motion.preset("四足舞蹈")
+        else:
+            if stage == "stretch":
+                accepted = robot.motion.preset("双手开心")
+            elif stage == "shoulder":
+                accepted = robot.motion.preset("右手挥手")
+            elif stage == "neck":
+                accepted = robot.motion.preset("双手讲解")
+            else:
+                accepted = robot.motion.preset("双手比心")
+    except Exception:
+        fallback_ids = {
+            "quadruped": {
+                "stretch": 43,
+                "shoulder": 1,
+                "neck": 26,
+                "finish": 7,
+            },
+            "biped": {
+                "stretch": 43,
+                "shoulder": 1,
+                "neck": 26,
+                "finish": 31,
+            },
         }
-    # Biped mode uses the broader T1 action set.
-    return {
-        "stretch": 43,
-        "shoulder": 1,
-        "neck": 26,
-        "finish": 31,
-    }
+        accepted = robot.play_animation(
+            fallback_ids[form][stage],
+            interrupt=True,
+        )
+    print(
+        f"[{stamp()}] MOTION {form}/{stage} accepted={bool(accepted)}",
+        flush=True,
+    )
 
 
 def stamp():
@@ -174,20 +202,22 @@ def play_animation(anim_id, hold_seconds):
 def run_stand_reminder(round_number, include_eye=False, include_water=False):
     print(f"[{stamp()}] STAND_REMINDER round={round_number}", flush=True)
     form = current_t1_form()
-    plan = animation_plan(form)
     print(
-        f"[{stamp()}] T1_PRO_FORM form={form} "
-        f"actions={plan['stretch']},{plan['shoulder']},{plan['neck']},{plan['finish']}",
+        f"[{stamp()}] T1_PRO_FORM form={form}",
         flush=True,
     )
     say(STAND_INTRO)
     say(STRETCH_MESSAGE)
-    play_animation(plan["stretch"], 6)
+    play_stage_motion(form, "stretch")
+    wait_seconds(6)
     say(SHOULDER_MESSAGE)
-    play_animation(plan["shoulder"], 5)
+    play_stage_motion(form, "shoulder")
+    wait_seconds(5)
     say(NECK_MESSAGE)
-    play_animation(plan["neck"], 4)
-    play_animation(plan["finish"], 4)
+    play_stage_motion(form, "neck")
+    wait_seconds(4)
+    play_stage_motion(form, "finish")
+    wait_seconds(4)
     if include_water:
         print(
             f"[{stamp()}] WATER_REMINDER bundled_with_stand=True",

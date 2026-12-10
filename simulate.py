@@ -16,7 +16,9 @@ class SimRobot:
         self.tts_active_checks = 0
         self.tts_count = 0
         self.animations = []
+        self.motion_names = []
         self.t1_form = t1_form
+        self.motion = SimMotionAPI(self)
 
     @staticmethod
     def _stamp() -> str:
@@ -49,6 +51,16 @@ class SimRobot:
             raise ValueError(f"unsupported wait kind: {kind}")
         # The local simulator verifies control flow instead of real motion timing.
         time.sleep(min(0.02, max(0.0, seconds)))
+
+
+class SimMotionAPI:
+    def __init__(self, owner):
+        self.owner = owner
+
+    def preset(self, name):
+        self.owner.motion_names.append(name)
+        print(f"PRESET {name} accepted=True", flush=True)
+        return True
 
 
 def parse_args():
@@ -95,7 +107,7 @@ def main():
     runpy.run_path(str(main_file), run_name="__main__", init_globals={"robot": robot})
     print(
         f"=== Simulation summary: {robot.tts_count} lines, "
-        f"animations={robot.animations} ===",
+        f"motions={robot.motion_names} animations={robot.animations} ===",
         flush=True,
     )
 
