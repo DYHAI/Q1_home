@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCTION = ROOT / "office_wellness_t1_pro" / "src" / "main.py"
 DEMO = ROOT / "office_wellness_t1_pro_demo" / "src" / "main.py"
+FINAL_BIPED = ROOT / "Final_T1_Pro_Biped" / "src" / "main.py"
 
 
 def run_simulation(skill_path, *extra_args):
@@ -74,6 +75,16 @@ class T1ProSkillTest(unittest.TestCase):
         for action_name in ("双手开心", "右手挥手", "双手讲解", "双手比心"):
             self.assertIn(f"PRESET {action_name}", result.stdout)
         self.assertIn("DEMO_DONE", result.stdout)
+
+    def test_final_biped_only_demo(self):
+        result = run_simulation(FINAL_BIPED)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("FINAL_BIPED_DEMO_START", result.stdout)
+        for action_name in ("双手开心", "右手挥手", "双手讲解", "双手比心"):
+            self.assertIn(f"PRESET {action_name}", result.stdout)
+        self.assertNotIn("四足伸展", result.stdout)
+        self.assertNotIn("四足舞蹈", result.stdout)
+        self.assertIn("FINAL_BIPED_DEMO_DONE", result.stdout)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@
 - 可连续演示三项功能的现场演示包 `office_wellness_q1_demo.rpk`
 - T1 Pro 正式定时版 `office_wellness_t1_pro.rpk`
 - T1 Pro 现场演示版 `office_wellness_t1_pro_demo.rpk`
+- T1 Pro 双足专用最终演示包 `Final_T1_Pro_Biped.rpk`
 
 ## 快速实验
 
@@ -64,6 +65,12 @@ release/rpk-2026-12-10/
 ```
 
 该目录同时包含 `SHA256SUMS.txt`，可用于核对文件完整性。
+
+双足专用最终包位于：
+
+```text
+release/Final_T1_Pro_Biped/
+```
 
 真机部署前请阅读 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
