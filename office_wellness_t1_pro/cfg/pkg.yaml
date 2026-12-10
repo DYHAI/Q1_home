@@ -1,0 +1,8 @@
+package_name: office_wellness_t1_pro
+version: 0.2.1
+description: 面向家庭办公和学习场景的 T1 Pro 办公守护者。
+author: office-wellness-lab
+robot_model: t1
+sdk_version: v1.0.0
+pkg_type: skill
+

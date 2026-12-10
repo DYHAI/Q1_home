@@ -12,10 +12,11 @@ from pathlib import Path
 class SimRobot:
     """Small implementation of the robot API used by the Skill."""
 
-    def __init__(self) -> None:
+    def __init__(self, t1_form="quadruped") -> None:
         self.tts_active_checks = 0
         self.tts_count = 0
         self.animations = []
+        self.t1_form = t1_form
 
     @staticmethod
     def _stamp() -> str:
@@ -40,6 +41,9 @@ class SimRobot:
             return {"state": {"value": 1}}
         return {"state": {"value": 2}}
 
+    def get_t1_robot_form(self):
+        return self.t1_form
+
     def wait(self, kind: str, seconds: float) -> None:
         if kind != "time":
             raise ValueError(f"unsupported wait kind: {kind}")
@@ -53,6 +57,11 @@ def parse_args():
         "--skill-path",
         type=Path,
         default=Path(__file__).parent / "office_wellness_q1" / "src" / "main.py",
+    )
+    parser.add_argument(
+        "--t1-form",
+        choices=("quadruped", "biped"),
+        default="quadruped",
     )
     parser.add_argument("--stand-seconds", type=int, default=2)
     parser.add_argument("--water-seconds", type=int, default=1)
@@ -80,7 +89,7 @@ def main():
         }
     )
 
-    robot = SimRobot()
+    robot = SimRobot(t1_form=args.t1_form)
     main_file = args.skill_path
     print("=== Office Wellness simulation ===", flush=True)
     runpy.run_path(str(main_file), run_name="__main__", init_globals={"robot": robot})

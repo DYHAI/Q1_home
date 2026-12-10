@@ -9,6 +9,8 @@
 - 自动化验证
 - 可打包为 `office_wellness_q1.rpk` 的 Skill 工程
 - 可连续演示三项功能的现场演示包 `office_wellness_q1_demo.rpk`
+- T1 Pro 正式定时版 `office_wellness_t1_pro.rpk`
+- T1 Pro 现场演示版 `office_wellness_t1_pro_demo.rpk`
 
 ## 快速实验
 
@@ -46,6 +48,13 @@ python3 -m zipfile -l office_wellness_q1.rpk
 ```bash
 python3 pack.py office_wellness_q1_demo
 python3 -m zipfile -l office_wellness_q1_demo.rpk
+```
+
+T1 Pro 两个版本：
+
+```bash
+python3 pack.py office_wellness_t1_pro
+python3 pack.py office_wellness_t1_pro_demo
 ```
 
 真机部署前请阅读 [DEPLOYMENT.md](DEPLOYMENT.md)。
