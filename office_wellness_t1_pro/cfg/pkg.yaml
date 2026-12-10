@@ -1,5 +1,5 @@
 package_name: office_wellness_t1_pro
-version: 0.2.1
+version: 0.2.2
 description: 面向家庭办公和学习场景的 T1 Pro 办公守护者。
 author: office-wellness-lab
 robot_model: t1
