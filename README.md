@@ -55,4 +55,6 @@ python3 -m zipfile -l office_wellness_q1_demo.rpk
 - `media/office-guardian-demo.mp4`：完整动作演示视频
 - `media/office-guardian-poster.jpg`：视频封面
 - `media/office-guardian-demo.html`：可编辑的演示运行页
+- `media/office-guardian-demo-rpk.mp4`：与现场演示版 RPK 一致的动作视频
+- `media/office-guardian-demo-rpk-poster.jpg`：现场演示版视频封面
 
