@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f5a4a">
+  <title>Yuan_Note · 小元语音备忘</title>
+  <style>
+    :root {
+      --bg: #f4f0e7;
+      --paper: #fffdf8;
+      --paper-strong: #ffffff;
+      --ink: #1b2b26;
+      --muted: #66746f;
+      --line: #e5dfd2;
+      --green: #1f5a4a;
+      --green-deep: #153e33;
+      --green-soft: #e5f0eb;
+      --amber: #b96a19;
+      --amber-soft: #fff0d9;
+      --red: #a54232;
+      --red-soft: #fbe8e3;
+      --blue-soft: #e7eff7;
+      --shadow: 0 18px 50px rgba(37, 50, 43, 0.09);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, rgba(205, 228, 212, 0.85), transparent 34rem),
+        radial-gradient(circle at 92% 12%, rgba(246, 219, 174, 0.62), transparent 30rem),
+        var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      line-height: 1.55;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .shell {
+      width: min(980px, 100%);
+      margin: 0 auto;
+      padding: 22px 20px 48px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 15px;
+      background: var(--green);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(31, 90, 74, 0.25);
+    }
+
+    .brand-mark svg { width: 22px; height: 22px; }
+    .brand-name { font-size: 19px; font-weight: 760; letter-spacing: -0.02em; }
+    .brand-sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+
+    .icon-btn {
+      border: 1px solid rgba(27, 43, 38, 0.1);
+      background: rgba(255, 253, 248, 0.82);
+      border-radius: 999px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 650;
+      backdrop-filter: blur(10px);
+      transition: transform 120ms ease, background 120ms ease;
+    }
+
+    .icon-btn:hover { background: #fff; }
+    .icon-btn:active { transform: scale(0.97); }
+    .icon-btn[disabled] { opacity: 0.5; cursor: wait; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 28px;
+      background: linear-gradient(135deg, #1f5a4a 0%, #17463a 64%, #173f35 100%);
+      color: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 260px;
+      height: 260px;
+      right: -100px;
+      top: -120px;
+      border-radius: 50%;
+      background: rgba(247, 211, 146, 0.3);
+      filter: blur(2px);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      margin: 0 0 7px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .hero h1 {
+      margin: 0;
+      max-width: 620px;
+      font-size: clamp(25px, 4.5vw, 38px);
+      line-height: 1.2;
+      letter-spacing: -0.035em;
+      font-weight: 760;
+    }
+
+    .hero-copy {
+      margin: 10px 0 20px;
+      max-width: 620px;
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 14px;
+    }
+
+    .quick-add {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 10px;
+      padding: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.11);
+      backdrop-filter: blur(12px);
+    }
+
+    .quick-add input {
+      min-width: 0;
+      flex: 1;
+      border: 0;
+      outline: 0;
+      padding: 10px 12px;
+      background: transparent;
+      color: #fff;
+      font-size: 15px;
+    }
+
+    .quick-add input::placeholder { color: rgba(255, 255, 255, 0.65); }
+
+    .quick-add button {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 18px;
+      background: #f7d392;
+      color: #383018;
+      font-weight: 750;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+
+    .quick-add button:hover { filter: brightness(1.03); }
+    .quick-add button:active { transform: scale(0.97); }
+    .quick-add button[disabled] { opacity: 0.6; cursor: wait; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .stat {
+      border: 1px solid rgba(27, 43, 38, 0.07);
+      border-radius: 19px;
+      padding: 15px 16px;
+      background: rgba(255, 253, 248, 0.86);
+      text-align: left;
+      cursor: pointer;
+      box-shadow: 0 7px 24px rgba(37, 50, 43, 0.045);
+      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+
+    .stat:hover { transform: translateY(-1px); background: #fff; }
+    .stat:focus-visible { outline: 3px solid rgba(31, 90, 74, 0.25); outline-offset: 2px; }
+    .stat-value { display: block; font-size: 26px; font-weight: 780; letter-spacing: -0.04em; line-height: 1.1; }
+    .stat-label { display: block; color: var(--muted); font-size: 12px; margin-top: 7px; }
+    .stat.alert .stat-value { color: var(--red); }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin: 24px 2px 13px;
+    }
+
+    .section-title { margin: 0; font-size: 18px; font-weight: 760; letter-spacing: -0.02em; }
+
+    .filters {
+      display: flex;
+      gap: 5px;
+      padding: 4px;
+      overflow-x: auto;
+      border: 1px solid rgba(27, 43, 38, 0.07);
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.78);
+      scrollbar-width: none;
+    }
+
+    .filters::-webkit-scrollbar { display: none; }
+
+    .filter-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 7px 13px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .filter-btn.active {
+      background: var(--green);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(31, 90, 74, 0.19);
+    }
+
+    .toast {
+      margin-bottom: 12px;
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: var(--green-soft);
+      color: var(--green-deep);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid rgba(31, 90, 74, 0.1);
+    }
+
+    .toast.error { background: var(--red-soft); color: var(--red); border-color: rgba(165, 66, 50, 0.12); }
+
+    .notes-list, .meetings-list { display: grid; gap: 12px; }
+
+    .note-card, .meeting-card {
+      border: 1px solid rgba(27, 43, 38, 0.07);
+      border-radius: var(--radius);
+      background: var(--paper);
+      padding: 18px 19px;
+      box-shadow: 0 9px 28px rgba(37, 50, 43, 0.05);
+    }
+
+    .note-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .note-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--green);
+      opacity: 0.75;
+    }
+
+    .note-card.is-overdue::before { background: var(--red); opacity: 1; }
+    .note-card.is-completed { opacity: 0.78; }
+    .note-card.is-completed::before { background: #8b9b94; }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .note-title {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.45;
+      font-weight: 740;
+      letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
+    }
+
+    .note-card.is-completed .note-title { text-decoration: line-through; text-decoration-color: #9aa7a1; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      padding: 4px 8px;
+      background: #f1eee6;
+      color: #5e6863;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.due { background: var(--green-soft); color: var(--green-deep); }
+    .badge.overdue { background: var(--red-soft); color: var(--red); }
+    .badge.high { background: var(--amber-soft); color: var(--amber); }
+    .badge.reminded { background: var(--blue-soft); color: #325b7b; }
+
+    .note-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .note-meta strong { color: var(--ink); font-weight: 650; }
+    .note-meta .overdue-text { color: var(--red); font-weight: 700; }
+
+    .original {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f7f3eb;
+      color: #5e6964;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .original span {
+      display: inline-block;
+      margin-right: 7px;
+      color: #8a948f;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag { color: #66736d; font-size: 11px; }
+    .tag::before { content: "#"; opacity: 0.55; }
+
+    .complete-btn, .ghost-btn {
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 15px;
+      white-space: nowrap;
+    }
+
+    .complete-btn { background: var(--green); color: #fff; }
+    .complete-btn:hover { background: var(--green-deep); }
+    .ghost-btn { background: #f1eee6; color: #5c6963; }
+    .complete-btn[disabled], .ghost-btn[disabled] { opacity: 0.55; cursor: wait; }
+
+    .meeting-card { padding: 20px; }
+    .meeting-kicker { color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; }
+    .meeting-title { margin: 5px 0 4px; font-size: 19px; line-height: 1.35; letter-spacing: -0.02em; }
+    .meeting-time { color: var(--muted); font-size: 12px; }
+
+    .participants { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .participant {
+      border-radius: 999px;
+      padding: 5px 10px;
+      background: var(--green-soft);
+      color: var(--green-deep);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .meeting-section { margin-top: 16px; }
+    .meeting-section h4 {
+      margin: 0 0 7px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .meeting-summary { margin: 0; font-size: 14px; }
+    .clean-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+    .clean-list li {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f7f3eb;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .action-owner { color: var(--green); font-weight: 700; }
+    .action-due { color: var(--muted); font-size: 12px; margin-left: 7px; }
+
+    .transcript { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 13px; }
+    .transcript summary { cursor: pointer; color: var(--green); font-size: 13px; font-weight: 700; }
+    .transcript-lines { display: grid; gap: 9px; margin-top: 11px; }
+    .transcript-line { display: grid; grid-template-columns: minmax(52px, auto) 1fr; gap: 10px; font-size: 13px; }
+    .transcript-speaker { color: var(--muted); font-weight: 700; }
+    .transcript-text { overflow-wrap: anywhere; }
+
+    .empty {
+      padding: 44px 22px;
+      border: 1px dashed rgba(27, 43, 38, 0.16);
+      border-radius: var(--radius);
+      background: rgba(255, 253, 248, 0.55);
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 5px; }
+    .empty p { margin: 0; font-size: 13px; }
+
+    .token-gate {
+      margin-bottom: 18px;
+      padding: 20px;
+      border: 1px solid rgba(31, 90, 74, 0.15);
+      border-radius: var(--radius);
+      background: var(--paper-strong);
+      box-shadow: var(--shadow);
+    }
+
+    .token-gate h2 { margin: 0 0 6px; font-size: 18px; }
+    .token-gate p { margin: 0 0 13px; color: var(--muted); font-size: 13px; }
+    .token-form { display: flex; gap: 8px; }
+    .token-form input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+      outline: none;
+    }
+
+    .token-form input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(31, 90, 74, 0.11); }
+    .token-form button {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 16px;
+      background: var(--green);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .privacy-note {
+      margin: 28px auto 0;
+      max-width: 700px;
+      text-align: center;
+      color: #7d8883;
+      font-size: 12px;
+    }
+
+    @media (max-width: 650px) {
+      .shell { padding: 16px 14px 36px; }
+      .hero { padding: 22px 18px; border-radius: 24px; }
+      .quick-add { flex-direction: column; }
+      .quick-add button { width: 100%; }
+      .stats { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .stat { padding: 13px 14px; border-radius: 17px; }
+      .toolbar { align-items: flex-start; flex-direction: column; gap: 9px; }
+      .filters { width: 100%; }
+      .note-card { padding: 16px; }
+      .card-top { flex-direction: column; gap: 8px; }
+      .badges { justify-content: flex-start; }
+      .brand-sub { display: none; }
+      .token-form { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M6.5 4.5h8.8a2.2 2.2 0 0 1 2.2 2.2v10.6a2.2 2.2 0 0 1-2.2 2.2H6.5a2.2 2.2 0 0 1-2.2-2.2V6.7a2.2 2.2 0 0 1 2.2-2.2Z" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M8 8.5h5.8M8 12h5.8M8 15.5h3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M17.5 9.2h1.8a1.5 1.5 0 0 1 1.5 1.5v3.2a1.5 1.5 0 0 1-1.5 1.5h-1.8" stroke="currentColor" stroke-width="1.7"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">Yuan_Note</div>
+          <div class="brand-sub">小元语音备忘 · 家庭办公助手</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="refresh-btn" type="button">刷新</button>
+      </div>
+    </header>
+
+    <section class="token-gate" id="token-gate" hidden>
+      <h2>输入 Yuan_Note 访问令牌</h2>
+      <p>这台电脑已开启局域网访问保护。令牌只保存在当前浏览器会话中。</p>
+      <form class="token-form" id="token-form">
+        <input id="token-input" type="password" autocomplete="current-password" placeholder="YUAN_NOTE_API_TOKEN" aria-label="Yuan_Note 访问令牌">
+        <button type="submit">连接</button>
+      </form>
+    </section>
+
+    <section class="hero">
+      <p class="eyebrow">Voice notes · clear mind</p>
+      <h1>家里的事，小元替你记着。</h1>
+      <p class="hero-copy">对机器人说“提醒我下午三点去健身”，或在下面直接输入。到期事项、注意事项和会议纪要都会汇总到这里。</p>
+      <form class="quick-add" id="quick-add">
+        <input id="quick-input" type="text" maxlength="500" autocomplete="off"
+          placeholder="例如：提醒我明天上午九点给老师交作业" aria-label="输入一条提醒或注意事项">
+        <button type="submit" id="quick-submit">加入清单</button>
+      </form>
+    </section>
+
+    <section class="stats" aria-label="汇总">
+      <button class="stat" type="button" data-filter="pending">
+        <span class="stat-value" id="stat-pending">–</span>
+        <span class="stat-label">待办事项</span>
+      </button>
+      <button class="stat alert" type="button" data-filter="overdue">
+        <span class="stat-value" id="stat-overdue">–</span>
+        <span class="stat-label">已到时间</span>
+      </button>
+      <button class="stat" type="button" data-filter="completed">
+        <span class="stat-value" id="stat-completed">–</span>
+        <span class="stat-label">已完成</span>
+      </button>
+      <button class="stat" type="button" data-filter="meetings">
+        <span class="stat-value" id="stat-meetings">–</span>
+        <span class="stat-label">会议纪要</span>
+      </button>
+    </section>
+
+    <div class="toolbar">
+      <h2 class="section-title" id="section-title">待办清单</h2>
+      <nav class="filters" aria-label="筛选">
+        <button class="filter-btn active" type="button" data-filter="pending" aria-pressed="true">待办</button>
+        <button class="filter-btn" type="button" data-filter="overdue" aria-pressed="false">已到时间</button>
+        <button class="filter-btn" type="button" data-filter="completed" aria-pressed="false">已完成</button>
+        <button class="filter-btn" type="button" data-filter="meetings" aria-pressed="false">会议</button>
+      </nav>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <section id="notes-panel" aria-live="polite">
+      <div class="notes-list" id="notes-list"></div>
+    </section>
+
+    <section id="meetings-panel" hidden aria-live="polite">
+      <div class="meetings-list" id="meetings-list"></div>
+    </section>
+
+    <p class="privacy-note">默认只在家庭局域网内保存语音转写文本和清单；原始音频不会默认上传云端。会议记录前请确保所有参与者知情。</p>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const state = {
+        token: sessionStorage.getItem("yuan_note_token") || "",
+        filter: "pending",
+        overview: {},
+        notes: [],
+        meetings: [],
+        loading: false,
+        toastTimer: null
+      };
+
+      const elements = {
+        refreshBtn: document.getElementById("refresh-btn"),
+        quickForm: document.getElementById("quick-add"),
+        quickInput: document.getElementById("quick-input"),
+        quickSubmit: document.getElementById("quick-submit"),
+        notesPanel: document.getElementById("notes-panel"),
+        notesList: document.getElementById("notes-list"),
+        meetingsPanel: document.getElementById("meetings-panel"),
+        meetingsList: document.getElementById("meetings-list"),
+        sectionTitle: document.getElementById("section-title"),
+        toast: document.getElementById("toast"),
+        tokenGate: document.getElementById("token-gate"),
+        tokenForm: document.getElementById("token-form"),
+        tokenInput: document.getElementById("token-input")
+      };
+
+      const filterLabels = {
+        pending: "待办清单",
+        overdue: "已到时间",
+        completed: "已完成",
+        meetings: "会议纪要"
+      };
+      const statusByFilter = {
+        pending: "pending",
+        overdue: "due",
+        completed: "completed"
+      };
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#039;"
+        }[char]));
+      }
+
+      function formatTimestamp(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return new Intl.DateTimeFormat("zh-CN", {
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(date);
+      }
+
+      function showToast(message, type = "info") {
+        clearTimeout(state.toastTimer);
+        elements.toast.textContent = message;
+        elements.toast.className = "toast" + (type === "error" ? " error" : "");
+        elements.toast.hidden = false;
+        state.toastTimer = setTimeout(() => {
+          elements.toast.hidden = true;
+        }, type === "error" ? 6500 : 3600);
+      }
+
+      function showTokenGate(message) {
+        elements.tokenGate.hidden = false;
+        elements.tokenInput.value = state.token || "";
+        if (message) showToast(message, "error");
+        window.setTimeout(() => elements.tokenInput.focus(), 30);
+      }
+
+      function hideTokenGate() {
+        elements.tokenGate.hidden = true;
+      }
+
+      class AuthError extends Error {}
+
+      async function api(path, options = {}) {
+        const headers = { Accept: "application/json", ...(options.headers || {}) };
+        if (options.body) headers["Content-Type"] = "application/json";
+        if (state.token) headers["X-Yuan-Note-Token"] = state.token;
+        let response;
+        try {
+          response = await fetch(path, { ...options, headers });
+        } catch (error) {
+          throw new Error("无法连接 Yuan_Note 后端，请检查电脑与手机是否在同一 Wi-Fi");
+        }
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch (_) {
+          payload = null;
+        }
+        if (response.status === 401) {
+          showTokenGate("访问令牌不正确或尚未填写");
+          throw new AuthError("unauthorized");
+        }
+        if (!response.ok) {
+          const message = payload && payload.error && payload.error.message
+            ? payload.error.message
+            : `请求失败（HTTP ${response.status}）`;
+          throw new Error(message);
+        }
+        return payload;
+      }
+
+      function renderOverview() {
+        document.getElementById("stat-pending").textContent = String(state.overview.pending ?? 0);
+        document.getElementById("stat-overdue").textContent = String(state.overview.overdue ?? 0);
+        document.getElementById("stat-completed").textContent = String(state.overview.completed ?? 0);
+        document.getElementById("stat-meetings").textContent = String(state.overview.meetings ?? 0);
+      }
+
+      function noteCard(note) {
+        const badges = [];
+        if (note.is_overdue) {
+          badges.push('<span class="badge overdue">已到时间</span>');
+        } else if (note.due_at) {
+          badges.push('<span class="badge due">定时提醒</span>');
+        } else {
+          badges.push('<span class="badge">清单</span>');
+        }
+        if (note.priority === "high") badges.push('<span class="badge high">重要</span>');
+        if (note.reminded_at) badges.push('<span class="badge reminded">已提醒</span>');
+
+        const dueClass = note.is_overdue ? "overdue-text" : "";
+        const dueText = note.due_at ? escapeHtml(note.due_display) : "未设置提醒时间";
+        const tags = Array.isArray(note.tags) && note.tags.length
+          ? `<div class="tags">${note.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>`
+          : "<span></span>";
+        const original = note.original_text && note.original_text.trim() !== note.task
+          ? `<p class="original"><span>原话</span>${escapeHtml(note.original_text)}</p>`
+          : "";
+        let action = "";
+        if (note.status === "pending") {
+          action = `<button class="complete-btn" type="button" data-action="complete" data-id="${Number(note.id)}">完成</button>`;
+        } else {
+          action = `<button class="ghost-btn" type="button" data-action="reopen" data-id="${Number(note.id)}">恢复待办</button>`;
+        }
+
+        return `
+          <article class="note-card ${note.is_overdue ? "is-overdue" : ""} ${note.status === "completed" ? "is-completed" : ""}">
+            <div class="card-top">
+              <h3 class="note-title">${escapeHtml(note.task)}</h3>
+              <div class="badges">${badges.join("")}</div>
+            </div>
+            <div class="note-meta">
+              <span class="${dueClass}"><strong>${note.is_overdue ? "提醒时间 · " : ""}</strong>${dueText}</span>
+              ${note.speaker ? `<span>记录人：${escapeHtml(note.speaker)}</span>` : ""}
+            </div>
+            ${original}
+            <div class="card-footer">
+              ${tags}
+              ${action}
+            </div>
+          </article>`;
+      }
+
+      function renderNotes() {
+        if (!state.notes.length) {
+          const messages = {
+            pending: ["清单还是空的", "对机器人说“提醒我下午三点去健身”，或在上方输入一条。"],
+            overdue: ["没有到点未处理的事项", "新的到期提醒会出现在这里。"],
+            completed: ["还没有已完成的事项", "完成后的事项会留在这里供回顾。"]
+          };
+          const [title, copy] = messages[state.filter] || ["没有内容", ""];
+          elements.notesList.innerHTML = `<div class="empty"><strong>${title}</strong><p>${copy}</p></div>`;
+          return;
+        }
+        elements.notesList.innerHTML = state.notes.map(noteCard).join("");
+      }
+
+      function meetingCard(meeting) {
+        const participants = Array.isArray(meeting.participants) && meeting.participants.length
+          ? `<div class="participants">${meeting.participants.map((name) => `<span class="participant">${escapeHtml(name)}</span>`).join("")}</div>`
+          : "";
+        const decisions = Array.isArray(meeting.decisions) && meeting.decisions.length
+          ? `<div class="meeting-section"><h4>决定事项</h4><ul class="clean-list">${meeting.decisions.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></div>`
+          : "";
+        const actions = Array.isArray(meeting.action_items) && meeting.action_items.length
+          ? `<div class="meeting-section"><h4>行动项</h4><ul class="clean-list">${meeting.action_items.map((item) => {
+              const owner = item.owner ? `<span class="action-owner">${escapeHtml(item.owner)}</span> · ` : "";
+              const due = item.due_at ? `<span class="action-due">${escapeHtml(item.due_display || formatTimestamp(item.due_at))}</span>` : "";
+              return `<li>${owner}${escapeHtml(item.task)}${due}</li>`;
+            }).join("")}</ul></div>`
+          : "";
+        const transcript = Array.isArray(meeting.transcript) && meeting.transcript.length
+          ? `<details class="transcript"><summary>查看 ${meeting.transcript.length} 段原始发言</summary><div class="transcript-lines">${meeting.transcript.map((line) => `
+              <div class="transcript-line">
+                <span class="transcript-speaker">${escapeHtml(line.speaker || "未标注")}</span>
+                <span class="transcript-text">${escapeHtml(line.text)}</span>
+              </div>`).join("")}</div></details>`
+          : "";
+        return `
+          <article class="meeting-card">
+            <div class="meeting-kicker">MEETING NOTES</div>
+            <h3 class="meeting-title">${escapeHtml(meeting.title)}</h3>
+            <div class="meeting-time">${escapeHtml(formatTimestamp(meeting.created_at))}</div>
+            ${participants}
+            <div class="meeting-section">
+              <h4>摘要</h4>
+              <p class="meeting-summary">${escapeHtml(meeting.summary)}</p>
+            </div>
+            ${decisions}
+            ${actions}
+            ${transcript}
+          </article>`;
+      }
+
+      function renderMeetings() {
+        if (!state.meetings.length) {
+          elements.meetingsList.innerHTML = '<div class="empty"><strong>还没有会议纪要</strong><p>对机器人说“开始会议”，结束后会自动汇总到这里。</p></div>';
+          return;
+        }
+        elements.meetingsList.innerHTML = state.meetings.map(meetingCard).join("");
+      }
+
+      function updateFilters() {
+        document.querySelectorAll("[data-filter]").forEach((button) => {
+          if (!button.classList.contains("filter-btn")) return;
+          const active = button.dataset.filter === state.filter;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        elements.sectionTitle.textContent = filterLabels[state.filter] || "清单";
+        const isMeetings = state.filter === "meetings";
+        elements.notesPanel.hidden = isMeetings;
+        elements.meetingsPanel.hidden = !isMeetings;
+      }
+
+      async function loadAll({ silent = false } = {}) {
+        if (state.loading) return;
+        state.loading = true;
+        elements.refreshBtn.disabled = true;
+        try {
+          const requests = [
+            api("/api/overview"),
+            api("/api/meetings")
+          ];
+          if (state.filter !== "meetings") {
+            requests.push(api(`/api/notes?status=${statusByFilter[state.filter]}`));
+          }
+          const results = await Promise.all(requests);
+          state.overview = results[0];
+          state.meetings = (results[1].items || []);
+          if (state.filter !== "meetings") {
+            state.notes = (results[2].items || []);
+          }
+          hideTokenGate();
+          renderOverview();
+          updateFilters();
+          if (state.filter === "meetings") {
+            renderMeetings();
+          } else {
+            renderNotes();
+          }
+          if (!silent) showToast("已同步最新清单与汇总");
+        } catch (error) {
+          if (!(error instanceof AuthError)) {
+            showToast(error.message || "同步失败", "error");
+          }
+        } finally {
+          state.loading = false;
+          elements.refreshBtn.disabled = false;
+        }
+      }
+
+      async function switchFilter(filter) {
+        if (!filterLabels[filter] || state.filter === filter) return;
+        state.filter = filter;
+        updateFilters();
+        await loadAll({ silent: true });
+      }
+
+      document.querySelectorAll("[data-filter]").forEach((button) => {
+        button.addEventListener("click", () => switchFilter(button.dataset.filter));
+      });
+
+      elements.quickForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const text = elements.quickInput.value.trim();
+        if (!text) {
+          elements.quickInput.focus();
+          return;
+        }
+        elements.quickSubmit.disabled = true;
+        try {
+          const result = await api("/api/notes", {
+            method: "POST",
+            body: JSON.stringify({ text, source: "mobile" })
+          });
+          elements.quickInput.value = "";
+          showToast(result.feedback || "已加入清单");
+          state.filter = "pending";
+          updateFilters();
+          await loadAll({ silent: true });
+        } catch (error) {
+          if (!(error instanceof AuthError)) showToast(error.message || "添加失败", "error");
+        } finally {
+          elements.quickSubmit.disabled = false;
+        }
+      });
+
+      elements.notesList.addEventListener("click", async (event) => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const id = Number(button.dataset.id);
+        const completed = button.dataset.action === "complete";
+        button.disabled = true;
+        try {
+          const result = await api(`/api/notes/${id}/complete`, {
+            method: "POST",
+            body: JSON.stringify({ completed })
+          });
+          showToast(result.feedback || (completed ? "已完成" : "已恢复待办"));
+          await loadAll({ silent: true });
+        } catch (error) {
+          if (!(error instanceof AuthError)) showToast(error.message || "操作失败", "error");
+          button.disabled = false;
+        }
+      });
+
+      elements.refreshBtn.addEventListener("click", () => loadAll());
+
+      elements.tokenForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        state.token = elements.tokenInput.value.trim();
+        if (state.token) sessionStorage.setItem("yuan_note_token", state.token);
+        else sessionStorage.removeItem("yuan_note_token");
+        hideTokenGate();
+        loadAll();
+      });
+
+      async function init() {
+        updateFilters();
+        try {
+          const health = await api("/api/health");
+          if (health.auth_enabled && !state.token) {
+            showTokenGate();
+            return;
+          }
+          await loadAll({ silent: true });
+        } catch (error) {
+          if (!(error instanceof AuthError)) {
+            showToast(error.message || "无法连接 Yuan_Note 后端", "error");
+          }
+        }
+      }
+
+      window.setInterval(() => {
+        if (document.visibilityState === "visible" && elements.tokenGate.hidden) {
+          loadAll({ silent: true });
+        }
+      }, 15000);
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && elements.tokenGate.hidden) {
+          loadAll({ silent: true });
+        }
+      });
+
+      init();
+    })();
+  </script>
+</body>
+</html>

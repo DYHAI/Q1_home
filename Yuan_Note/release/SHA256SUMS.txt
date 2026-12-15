@@ -1,0 +1,2 @@
+6760db2b49b53be74e7e0a8896da600c88057f34df7eed3f30f36e57f967f5cb  Yuan_Note_Q1.rpk
+6c47ee6b8b1cef8f6a66739e9da50a27feb4fbc91b99b32005ea2ce641d64c58  Yuan_Note_T1_Pro.rpk
