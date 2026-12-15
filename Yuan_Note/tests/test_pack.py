@@ -27,18 +27,41 @@ class PackTest(unittest.TestCase):
                     names = archive.namelist()
                     self.assertEqual(
                         names,
-                        ["cfg/pkg.yaml", "readme.md", "skill.md", "src/main.py"],
+                        [
+                            "cfg/pkg.yaml",
+                            "readme.md",
+                            "resource/index.html",
+                            "skill.md",
+                            "src/main.py",
+                            "src/yuan_note_core/__init__.py",
+                            "src/yuan_note_core/llm.py",
+                            "src/yuan_note_core/parser.py",
+                            "src/yuan_note_core/runtime.py",
+                            "src/yuan_note_core/server.py",
+                            "src/yuan_note_core/settings.py",
+                            "src/yuan_note_core/store.py",
+                        ],
                     )
                     manifest = archive.read("cfg/pkg.yaml").decode("utf-8")
                     self.assertIn("package_name: Yuan_Note", manifest)
                     self.assertIn(f"robot_model: {robot_model}", manifest)
-                    self.assertIn('version: "0.1.0"', manifest)
+                    self.assertIn('version: "0.2.0"', manifest)
                     self.assertIn("pkg_type: skill", manifest)
                     skill_md = archive.read("skill.md").decode("utf-8")
                     self.assertIn("name: Yuan_Note", skill_md)
                     main_py = archive.read("src/main.py").decode("utf-8")
+                    self.assertRegex(main_py, r"robot\.capture_utterance\s*\(")
                     self.assertIn('robot.motion.preset("挥手")', main_py)
                     self.assertIn('robot.motion.preset("右手挥手")', main_py)
+                    self.assertIn("LocalRuntime", main_py)
+                    self.assertNotIn("DEF_BACKEND_URL", main_py)
+                    server_py = archive.read(
+                        "src/yuan_note_core/server.py"
+                    ).decode("utf-8")
+                    self.assertIn("/api/settings/llm", server_py)
+                    self.assertIn("/api/settings/llm/test", server_py)
+                    html = archive.read("resource/index.html").decode("utf-8")
+                    self.assertIn("小元语音备忘", html)
                     self.assertNotIn("__pycache__", "".join(names))
 
     def test_archive_is_deterministic(self):

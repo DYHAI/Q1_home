@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from Yuan_Note.backend.llm import LLMError
+from Yuan_Note.backend.settings import RobotSettingsStore
 from Yuan_Note.backend.server import (
     YuanNoteApplication,
     YuanNoteRequestHandler,
@@ -176,7 +177,7 @@ class HttpApiTest(unittest.TestCase):
             status, health = http_json(base, "/api/health")
             self.assertEqual(status, 200)
             self.assertTrue(health["ok"])
-            self.assertEqual(health["service"], "yuan-note-backend")
+            self.assertEqual(health["service"], "yuan-note-service")
 
             status, created = http_json(
                 base,
@@ -314,6 +315,11 @@ class FakeLLM:
             ],
         }
 
+    def test_connection(self):
+        if self.fail:
+            raise LLMError("offline")
+        return {"ok": True, "model": "fake-model", "latency_ms": 3, "reply": "OK"}
+
 
 class LLMIntegrationTest(unittest.TestCase):
     def test_llm_result_is_normalized(self):
@@ -359,6 +365,114 @@ class LLMIntegrationTest(unittest.TestCase):
         )
         self.assertEqual(meeting["parsed_by"], "rules")
         self.assertIn("决定周五发布", meeting["meeting"]["decisions"])
+
+
+class SettingsApiTest(unittest.TestCase):
+    def test_llm_settings_are_persisted_masked_and_updated(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_dir = Path(temporary) / "data"
+            settings_store = RobotSettingsStore(data_dir)
+            app = NotesApplicationForSettings(
+                YuanNoteStore(":memory:"),
+                settings_store=settings_store,
+                token="pair-code",
+                clock=MutableClock(datetime(2026, 12, 15, 10, 0, tzinfo=CST)),
+            )
+            with running_server(app) as base:
+                status, _ = http_json(base, "/api/settings")
+                self.assertEqual(status, 401)
+
+                status, settings = http_json(
+                    base, "/api/settings", token="pair-code"
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(settings["version"], "0.2.0")
+                self.assertFalse(settings["llm"]["has_api_key"])
+
+                status, saved = http_json(
+                    base,
+                    "/api/settings/llm",
+                    "POST",
+                    {
+                        "base_url": "https://llm.example.com/v1/",
+                        "model": "demo-model",
+                        "api_key": "secret-key",
+                    },
+                    token="pair-code",
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(saved["llm"]["base_url"], "https://llm.example.com/v1")
+                self.assertTrue(saved["llm"]["has_api_key"])
+                self.assertNotIn("api_key", saved["llm"])
+                self.assertNotIn("secret-key", json.dumps(saved))
+
+                settings_file = data_dir / "settings.json"
+                self.assertTrue(settings_file.is_file())
+                self.assertEqual(settings_file.stat().st_mode & 0o777, 0o600)
+                stored = json.loads(settings_file.read_text(encoding="utf-8"))
+                self.assertEqual(stored["llm"]["api_key"], "secret-key")
+
+                status, updated = http_json(
+                    base,
+                    "/api/settings/llm",
+                    "POST",
+                    {
+                        "base_url": "https://llm.example.com/v1",
+                        "model": "demo-model-2",
+                        "clear_api_key": False,
+                    },
+                    token="pair-code",
+                )
+                self.assertEqual(status, 200)
+                self.assertTrue(updated["llm"]["has_api_key"])
+                stored = json.loads(settings_file.read_text(encoding="utf-8"))
+                self.assertEqual(stored["llm"]["api_key"], "secret-key")
+                self.assertEqual(stored["llm"]["model"], "demo-model-2")
+
+                app.llm = FakeLLM()
+                status, tested = http_json(
+                    base,
+                    "/api/settings/llm/test",
+                    "POST",
+                    {},
+                    token="pair-code",
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(tested["result"]["reply"], "OK")
+
+                status, error = http_json(
+                    base,
+                    "/api/settings/llm",
+                    "POST",
+                    {
+                        "base_url": "file:///tmp/model",
+                        "model": "bad",
+                    },
+                    token="pair-code",
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(error["error"]["code"], "invalid_llm_settings")
+
+                status, cleared = http_json(
+                    base,
+                    "/api/settings/llm",
+                    "POST",
+                    {
+                        "base_url": "",
+                        "model": "",
+                        "clear_api_key": True,
+                    },
+                    token="pair-code",
+                )
+                self.assertEqual(status, 200)
+                self.assertFalse(cleared["llm"]["has_api_key"])
+
+            reloaded = RobotSettingsStore(data_dir)
+            self.assertFalse(reloaded.llm_snapshot()["has_api_key"])
+
+
+# Alias keeps the long application class readable in the settings test.
+NotesApplicationForSettings = YuanNoteApplication
 
 
 if __name__ == "__main__":

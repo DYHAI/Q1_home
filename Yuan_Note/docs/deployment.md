@@ -1,149 +1,169 @@
-# Yuan_Note 部署与验收流程
+# Yuan_Note v0.2.0 部署与验收
 
-## 1. 准备电脑后端
+## 1. 准备 RPK
 
-要求 Python 3.9+。在仓库根目录启动：
-
-```bash
-python3 -m Yuan_Note.backend.server \
-  --host 0.0.0.0 \
-  --port 8765 \
-  --db Yuan_Note/data/yuan_note.db
-```
-
-确认终端输出监听地址、数据库路径、时区与 LLM 状态。本机验证：
-
-```bash
-curl -s http://127.0.0.1:8765/api/health
-```
-
-查询电脑局域网 IP，例如 macOS：
-
-```bash
-ipconfig getifaddr en0
-```
-
-假设得到 `192.168.1.20`，手机在同 Wi-Fi 下打开 `http://192.168.1.20:8765/`。如果打不开，检查：
-
-1. 路由器是否开启了 AP 隔离或访客网络隔离。
-2. 电脑防火墙是否允许 TCP 8765 入站。
-3. 手机访问的是否是电脑 Wi-Fi 网卡的 IP，而不是 VPN 或虚拟网卡地址。
-
-共享网络建议启用访问令牌：
-
-```bash
-export YUAN_NOTE_API_TOKEN='替换为自己的随机令牌'
-python3 -m Yuan_Note.backend.server --host 0.0.0.0 --port 8765
-```
-
-## 2. 可选：启用大模型
-
-不配置也可完整使用本地规则。配置 OpenAI 兼容接口时：
-
-```bash
-export YUAN_NOTE_LLM_BASE_URL='https://your-endpoint/v1'
-export YUAN_NOTE_LLM_API_KEY='your-key'
-export YUAN_NOTE_LLM_MODEL='your-model'
-python3 -m Yuan_Note.backend.server --host 0.0.0.0 --port 8765
-```
-
-健康接口中的 `llm_enabled` 应为 `true`。注意：只有启用后，语音转写文本才会发送到该服务；原始音频不会发送。
-
-## 3. 配置 Q1 / T1 Pro Skill
-
-打开唯一的 Skill 源码 `Yuan_Note/skills/Yuan_Note/src/main.py`，修改文件顶部：
+在仓库根目录编辑 `Yuan_Note/skills/Yuan_Note/src/main.py` 顶部：
 
 ```python
-DEF_BACKEND_URL = "http://192.168.1.20:8765"
-DEF_API_TOKEN = ""             # 后端启用令牌时填写相同值
-DEF_MODE = "menu"              # 默认守护会话
-DEF_OUTBOX_PATH = "/tmp/yuan_note_outbox.jsonl"
-DEF_APPROACH_URL = ""          # 可选：ROS 2 导航桥接地址
-DEF_APPROACH_TARGET = "主人"   # 可选：桥接服务识别的目标名称
+DEF_LOCAL_HOST = "0.0.0.0"
+DEF_LOCAL_PORT = 8787
+DEF_LOCAL_API_TOKEN = "改成一串自己的配对码"
+DEF_MODE = "menu"
 ```
 
-真机通常不会透传环境变量，因此重要地址直接改顶部常量最可靠。若运行环境支持环境变量，可用 `YUAN_NOTE_BACKEND_URL`、`YUAN_NOTE_API_TOKEN`、`YUAN_NOTE_MODE`、`YUAN_NOTE_APPROACH_URL`、`YUAN_NOTE_OUTBOX_PATH` 覆盖默认值。
-
-## 4. 打包并验证 RPK
-
-在仓库根目录：
+然后重新打包：
 
 ```bash
 python3 -m Yuan_Note.tools.pack
-python3 -m zipfile -l Yuan_Note/release/Yuan_Note_Q1.rpk
-python3 -m zipfile -l Yuan_Note/release/Yuan_Note_T1_Pro.rpk
 ```
 
-两个包根目录都应直接包含：
+产物：
+
+- `Yuan_Note/release/Yuan_Note_Q1.rpk`
+- `Yuan_Note/release/Yuan_Note_T1_Pro.rpk`
+
+两个包的 `package_name` 都是 `Yuan_Note`，版本 `0.2.0`。
+
+## 2. PrimeConsole 导入检查
+
+在 PrimeConsole“Skill 验证”中导入对应 RPK，确认：
+
+- 包名：`Yuan_Note`
+- 版本：`0.2.0`
+- 机型：`q1` 或 `t1`
+- 原子能力：
+  - `预设动作 prime.motion.preset`
+  - `音频采集 prime.audio.capture`
+
+没有电脑端 `8765` 服务也可以导入和验证包结构。
+
+## 3. 部署到机器人
+
+1. 确认机器人连接家庭/办公 Wi-Fi。
+2. 通过 PrimeConsole 将对应 RPK 部署到已授权机器人并启动。
+3. 在机器人日志中确认：
 
 ```text
-cfg/pkg.yaml
-readme.md
-skill.md
-src/main.py
+LOCAL_SERVER_READY host=0.0.0.0 port=8787 auth=True
+YUAN_NOTE_START mode=menu model=q1
 ```
 
-核对 `cfg/pkg.yaml`：
+若出现：
 
-- Q1：`package_name: Yuan_Note`，`robot_model: q1`
-- T1 Pro：`package_name: Yuan_Note`，`robot_model: t1`
+```text
+LOCAL_SERVER_ERROR port=8787
+```
 
-## 5. 导入 PrimeConsole 与真机
+说明固件禁止监听端口或端口被占用，需要更换 `DEF_LOCAL_PORT`，并检查平台是否允许 Python Skill 接受局域网连接。
 
-1. 先在 PrimeConsole 导入 `Yuan_Note_Q1.rpk` 或 `Yuan_Note_T1_Pro.rpk`，确认包名、版本 `0.1.0` 和结构识别正常。
-2. 连接已授权的目标机器人，手动启动 Yuan_Note Skill。
-3. 观察日志应出现 `YUAN_NOTE_START mode=menu model=q1|t1_pro`，而不是连接超时。
-4. 听到启动问候后，说“小元小元，提醒我下午三点钟去健身”。确认机器人播报“已记录：去健身……”，并做对应确认动作：Q1 为“挥手”，T1 Pro 为“右手挥手”。
-5. 在手机页面刷新，核对新事项、原话、时间和完成按钮。
+## 4. 检查机器人局域网访问
 
-如果未连接真机，可在开发电脑上运行自动化模拟：
+从与机器人同一个 Wi-Fi 的设备查看机器人 IP，例如 `192.168.1.50`：
 
 ```bash
-python3 -m unittest Yuan_Note.tests.test_skills -v
+curl http://192.168.1.50:8787/api/health
 ```
 
-该测试使用注入的模拟 `robot` 对象和真实本地 HTTP 服务，验证 Skill 的采集、请求、TTS、确认动作与提醒标记流程。
+再用配对码检查设置接口：
+
+```bash
+curl -H 'X-Yuan-Note-Token: 你的配对码' \
+  http://192.168.1.50:8787/api/settings
+```
+
+成功时返回机器人名字、版本 `0.2.0` 和脱敏的 `llm` 设置。如果连接失败，检查：
+
+- iPad 和机器人是否在同一 Wi-Fi/网段。
+- 机器人 Wi-Fi 是否开启客户端隔离。
+- 端口是否与 `main.py` 中一致。
+- 平台/固件是否允许 Skill 监听 0.0.0.0。
+
+## 5. 配置 iPad App
+
+安装 `Yuan_Note/ios` 构建的 v0.2.0 App 后：
+
+1. 打开右上角齿轮。
+2. 填写机器人地址，例如 `http://192.168.1.50:8787`。
+3. 填写配对码。
+4. 关闭或开启“大模型”：
+   - Base URL，例如 `https://api.openai.com/v1`
+   - 模型名称
+   - API Key（可不填以保留机器人已有 Key）
+5. 点击“保存并测试”。
+
+App 内部依次执行：
+
+```text
+GET  /api/settings          验证机器人地址与配对码
+POST /api/settings/llm      保存 LLM Base URL / 模型 / API Key
+POST /api/settings/llm/test 让机器人直接调用模型测试连通性
+```
+
+成功提示示例：
+
+```text
+已保存并连接成功 · model-id · 420 ms
+```
+
+若提示“配置已保存，但连接测试失败”，配置仍然已保存，机器人暂时回退本地规则；根据错误检查 Base URL、模型名、Key、机器人外网访问和模型服务限制。
 
 ## 6. 功能验收
 
-### 清单与提醒
+### 语音记录
 
-- “小元小元，提醒我下午三点钟去健身” -> 今天 15:00 到期，手机待办可见。
-- “小元小元，提醒我等会在京东上进行买菜” -> 默认 30 分钟后到期。
-- “记一下，要买牛奶和鸡蛋” -> 进入清单，无提醒时间。
-- 到点后由 `reminder` 或默认守护会话语音播报一次，状态变为已提醒。
-- 手机上点“完成”后，事项进入已完成列表，可点“恢复待办”。
+对机器人说：
+
+```text
+小元小元，提醒我下午三点钟去健身
+```
+
+检查日志：
+
+```text
+ASR_CAPTURED source=capture_utterance
+SAY ...
+MOTION model=q1 accepted=True
+```
+
+iPad App 页面应出现“去健身”的待办。
+
+### 大模型生效
+
+配置大模型后，记录一条本地规则难以理解的说法；机器人日志和模型服务请求应证明调用了模型。将 Key 改错或断开网络后，再记录一条普通提醒，机器人应回退本地规则并正常保存。
+
+### 提醒
+
+把一条事项设为即将到期，保持 iPad 锁屏或退出 App；机器人仍应在到点后播报，并标记已提醒。这是“无电脑、机器人独立运行”的核心验收项。
 
 ### 会议
 
 1. 对机器人说“开始会议，项目复盘”。
-2. 发言前可明确说“小王：决定周五前完成原型”“小李：我负责联系供应商”。
+2. 逐段发言，可说“小王：决定周五前完成原型”。
 3. 说“结束会议”。
-4. 手机会议页应出现摘要、决定事项、行动项、参与者和可展开的原始发言。
+4. 在 iPad 的会议页检查摘要、决定、行动项和原始发言。
 
-### 断网队列
+### 配对保护
 
-1. 暂停电脑后端。
-2. 对机器人记录一条提醒，确认播报“已先保存在机器人本地”。
-3. 重启后端并再次启动 Skill，日志应出现 `OUTBOX_FLUSHED`，手机页面出现待办。
-4. 验证结束后可按需清理机器人上的 `/tmp/yuan_note_outbox.jsonl`。
+在 iPad 输入错误配对码，应返回“配对码不正确”；无配对码请求 `/api/settings` 应返回 401。
 
-## 7. 可选：接入靠近提醒
+## 7. 不用真机的本地联调
 
-没有另行部署导航服务时，保持 `DEF_APPROACH_URL = ""`，机器人会在当前位置提醒。
+在电脑上启动与机器人相同的嵌入式服务：
 
-若接入导航桥接：
+```bash
+python3 -m Yuan_Note.skills.Yuan_Note.src.yuan_note_core.runtime \
+  --host 0.0.0.0 --port 8787 \
+  --data-dir /tmp/yuan_note_dev \
+  --token 246810
+```
 
-1. 桥接服务需自行处理地图、目标人员选择、避障和急停。
-2. 收到 `yuan_note.reminder.approach` 事件后执行靠近；确认安全到达后返回 `{"arrived": true}`。
-3. 到达失败、超时或返回其他内容时，Yuan_Note Skill 会回退为原地提醒。
-
-这一步属于单独的系统集成，不会被 Yuan_Note Skill 自动假定为已实现。
+iPad App 临时填写电脑 IP 和端口 `8787`、配对码 `246810`，即可验证 App 页面、设置、Keychain 和模型配置流程。该命令仅用于开发联调；真机运行时由 RPK 自动启动同样的服务。
 
 ## 8. 常见问题
 
-- **机器人提示无法连接 Yuan_Note 服务：** 检查 `DEF_BACKEND_URL` 是否仍为占位 `192.168.1.100`、机器人和电脑是否同网段、电脑防火墙是否放行 8765。
-- **手机提示访问令牌不正确：** 核对后端 `YUAN_NOTE_API_TOKEN` 和机器人 `DEF_API_TOKEN`；手机在提示框中重新输入。
-- **没有语音识别结果：** 普通 Skill 的 `capture_utterance` 能力取决于目标固件；日志出现 `ASR_UNAVAILABLE` 时需按官方接口指南接入支持 ASR 的运行路径。
-- **会议参与者显示未标注：** 单麦克风未提供说话人标签；发言前加“姓名：”或接入上游说话人分离。
-- **提醒会话结束后不再响：** 普通 Skill 会话默认最长 8 小时，结束后需重新启动；资料包未提供全天候后台守护接口。
+- **App 连不上机器人：** 检查 Wi-Fi、机器人 IP、`LOCAL_SERVER_READY` 日志和 8787 端口。
+- **配对码错误：** 核对 `DEF_LOCAL_API_TOKEN` 与 App 输入。
+- **大模型测试失败：** 核对 Base URL 是否包含兼容路径（例如 `/v1`）、模型名称、Key 及机器人外网连接。
+- **语音没有结果：** 确认 PrimeConsole 识别了 `audio.capture`，并检查固件是否开放 `capture_utterance` / `wait("asr")`。
+- **iPad 锁屏后不提醒：** 这是异常；提醒应由机器人本地服务独立完成。检查 Skill 是否仍在运行以及平台是否终止了会话。
+- **局域网安全：** 当前 HTTP 配置通道不加密，只在可信 Wi-Fi 使用，正式部署前更换默认配对码。

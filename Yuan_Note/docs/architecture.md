@@ -1,163 +1,148 @@
-# Yuan_Note 架构与接口边界
+# Yuan_Note 架构与接口（v0.2.0 本地直连）
 
-## 系统数据流
+## 总体数据流
 
 ```text
-用户唤醒 / 手动启动 Skill
-            |
-            v
-Q1 / T1 Pro：Yuan_Note Skill
-  ├─ capture_utterance / wait("asr") 获取转写文本
-  ├─ 识别“记录、会议、查看清单、退出”等命令
-  ├─ JSON over HTTP（可选 Bearer Token）
-  └─ 断网时追加本地 outbox
-            |
-            v
-Yuan_Note 后端
-  ├─ 本地中文时间解析或可选 OpenAI 兼容 LLM
-  ├─ SQLite：notes / meetings
-  ├─ /api/due 到期筛选
-  ├─ 会议摘要、决定事项、行动项
-  └─ 静态手机页面
-            |
-            ├── 手机 Web：清单、完成反馈、会议汇总
-            └── 机器人提醒守护：轮询到期 -> 可选导航桥接 -> TTS -> 标记已提醒
+用户语音
+   │
+   ▼
+机器人平台 ASR
+robot.capture_utterance(...) / wait("asr")
+   │ 转写文本
+   ▼
+Yuan_Note Skill（Q1 / T1 Pro）
+  ├─ 中文时间与待办解析
+  ├─ 会议规则汇总
+  ├─ 可选 LLM 客户端 ───────────────► 大模型 API
+  ├─ SQLite：~/.yuan_note/yuan_note.db
+  ├─ TTS / 确认动作 / 可选靠近桥接
+  └─ 内嵌 HTTP 服务 0.0.0.0:8787
+              ▲
+              │ 局域网 HTTP + 配对码
+              │
+        iPadOS / iOS App
+          ├─ WKWebView 显示机器人页面
+          ├─ 机器人 IP / 配对码
+          ├─ LLM Base URL / 模型 / API Key
+          └─ Keychain 保存配对码与 API Key
 ```
 
-## 机器人 Skill
+不再需要电脑后端。`backend/` 目录保留用于开发、测试和旧版 Web 预览。
 
-同一个 `Yuan_Note` Skill 源码构建 Q1 与 T1 Pro 两个机型包，运行时通过 `robot.get_t1_robot_form()` 区分机型：
+## RPK 内部结构
 
-- Q1 记录确认：`robot.motion.preset("挥手")`，旧接口回退动作 ID `3004`。
-- T1 Pro 记录确认：`robot.motion.preset("右手挥手")`，旧接口回退动作 ID `1`。
-- TTS 优先调用 `robot.play_tts(text)` 并轮询 `get_audio_play_state()`；若只有新版 `play_tts_sync(text)` 则使用后者。
-- 语音采集优先调用 `robot.capture_utterance(...)`，兼容无参数、单超时参数以及字符串/字典/对象返回；没有该接口时尝试 `robot.wait("asr", timeout)`。
-
-### 模式
-
-| `DEF_MODE` / `YUAN_NOTE_MODE` | 行为 |
-| --- | --- |
-| `menu` / `companion` / `home` | 默认守护会话：轮询到期事项并接收口语命令，最长 8 小时 |
-| `note` | 询问并记录一次事项 |
-| `meeting` | 直接进入会议记录，遇到“结束会议”后提交 |
-| `reminder` | 只轮询到期事项并 TTS 播报 |
-| `overview` | 播报待办概况 |
-
-### 断网队列
-
-记录请求使用 `client_id` 做幂等去重。后端不可达时，Skill 把待发送请求追加到 `/tmp/yuan_note_outbox.jsonl`：
-
-```json
-{
-  "method": "POST",
-  "path": "/api/notes",
-  "payload": {"text": "...", "client_id": "..."},
-  "queued_at": "..."
-}
+```text
+cfg/pkg.yaml
+readme.md
+resource/index.html
+skill.md
+src/main.py
+src/yuan_note_core/
+  __init__.py
+  llm.py
+  parser.py
+  server.py
+  settings.py
+  store.py
 ```
 
-文件权限尝试设为 `0600`。下次启动时按顺序补发；网络错误或 5xx 保留，永久性 4xx 丢弃并记录元数据日志。队列保存的是识别文本，不保存原始音频。
+`main.py` 将 `src/` 加入 `sys.path` 后导入 `yuan_note_core`。运行时依次：
 
-### 可选靠近桥接
+1. 确定 Q1 / T1 Pro 机型。
+2. 初始化 `~/.yuan_note`（或 `/tmp/yuan_note`）数据目录。
+3. 打开 SQLite、读取已保存的大模型配置。
+4. 启动本地 HTTP 服务线程。
+5. 进入 ASR、提醒与 TTS 主循环。
 
-普通 Skill 没有公开的导航 API，因此默认在当前位置播报。若另行部署了 ROS 2 导航/建图/避障桥接服务，可配置 `DEF_APPROACH_URL`：
+## 配对与配置流程
+
+1. 机器人生成/读取 `DEF_LOCAL_API_TOKEN` 配对码（默认 `246810`）。
+2. iPad 设置页请求 `GET /api/settings`，请求头为：
 
 ```http
-POST <APPROACH_URL>
+X-Yuan-Note-Token: <pairing-code>
+```
+
+3. 配对成功后，iPad 提交：
+
+```http
+POST /api/settings/llm
 Content-Type: application/json
+X-Yuan-Note-Token: <pairing-code>
 
 {
-  "event": "yuan_note.reminder.approach",
-  "note_id": 12,
-  "task": "去健身",
-  "due_at": "...",
-  "due_display": "今天 15:00",
-  "target": "主人",
-  "speaker": "主人"
+  "base_url": "https://example.com/v1",
+  "model": "model-id",
+  "api_key": "sk-...",
+  "clear_api_key": false
 }
 ```
 
-`target` 来自 Skill 顶部的 `DEF_APPROACH_TARGET`，由导航桥接服务映射为具体停靠点或人员标识。桥接服务只有在确认已安全到达目标位置后返回 `{"arrived": true}`，Skill 才使用“我来提醒你”的措辞。超时、失败或返回其他内容时均回退为原地播报，且不会阻断提醒。
+4. 机器人把配置写入 `settings.json`，文件权限为 `0600`，不记录 Key 日志。
+5. 机器人立即用新配置构建 `LLMClient`。
+6. iPad 调用 `POST /api/settings/llm/test`，机器人向大模型发送最小连通性请求。
+7. 如果 Key 留空，机器人保留现有 Key；关闭大模型时保留 Key 但不再调用模型。
 
-## 后端 API
-
-除 `/api/health` 外，启用 `YUAN_NOTE_API_TOKEN` 后所有 `/api/*` 均需请求头：
-
-```http
-X-Yuan-Note-Token: <token>
-```
-
-或：
-
-```http
-Authorization: Bearer <token>
-```
+## 配置 API
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
-| GET | `/` | 手机端清单与会议汇总页 |
-| GET | `/api/health` | 健康检查、时区、LLM 与令牌开关状态 |
-| GET | `/api/overview` | 待办、逾期、24 小时内到期、完成、会议统计 |
-| GET | `/api/notes?status=...` | `all` / `pending` / `completed` / `due` |
-| POST | `/api/notes` | 解析并创建事项；支持 `client_id` 幂等 |
-| GET | `/api/notes/{id}` | 获取单条事项 |
-| POST | `/api/notes/{id}/complete` | 完成或恢复待办：`{"completed": true|false}` |
-| POST | `/api/notes/{id}/reminded` | 记录已提醒时间 |
-| GET | `/api/due?at=<ISO>` | 获取 `at` 前到期且未提醒的待办；省略 `at` 使用服务器时间 |
-| GET | `/api/meetings` | 会议文档列表 |
-| POST | `/api/meetings` | 提交发言并生成会议文档；支持 `client_id` 幂等 |
+| GET | `/api/health` | 健康检查，公开接口，不返回 Key |
+| GET | `/api/settings` | 读取机器人名称、版本和脱敏 LLM 配置 |
+| POST | `/api/settings/llm` | 保存 Base URL、模型名、API Key |
+| POST | `/api/settings/llm/test` | 验证当前 LLM 连通性 |
 
-错误统一返回：
+所有 `/api/settings*` 都需要配对码。
+
+## 业务 API
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/` | 机器人本地手机端页面 |
+| GET | `/api/overview` | 待办、逾期、完成、会议统计 |
+| GET | `/api/notes?status=...` | `all` / `pending` / `completed` / `due` |
+| POST | `/api/notes` | 解析并创建笔记 |
+| POST | `/api/notes/{id}/complete` | 完成或恢复待办 |
+| POST | `/api/notes/{id}/reminded` | 标记已提醒 |
+| GET | `/api/due` | 查询到期未提醒事项 |
+| GET | `/api/meetings` | 读取会议文档 |
+| POST | `/api/meetings` | 生成并保存会议文档 |
+
+除 `/api/health` 和 `/` 外，配对码启用时都需要 `X-Yuan-Note-Token` 或 Bearer Token。
+
+## 数据存储
+
+### `yuan_note.db`
+
+- `notes`：任务、原始文本、到期时间、提醒/完成状态、标签、发言人。
+- `meetings`：标题、摘要、决定、行动项、参与者、原始发言。
+
+### `settings.json`（`0600`）
 
 ```json
-{"error":{"code":"unparseable_note","message":"请说明需要提醒的具体事项"}}
+{
+  "llm": {
+    "base_url": "https://example.com/v1",
+    "model": "model-id",
+    "api_key": "stored-secret",
+    "updated_at": "2026-12-15T03:30:00+00:00"
+  }
+}
 ```
 
-## 数据模型
+API 响应只返回 `has_api_key: true/false`，不返回 Key 本身。
 
-### notes
+## 平台 ASR 与提醒
 
-- `id`、`client_id`（可空、唯一）
-- `task`：解析后的待办
-- `original_text`：用户原话/语音转写
-- `due_at`：UTC ISO 8601，可空
-- `due_display`：按后端时区生成的显示文本
-- `priority`：`normal` / `high`
-- `tags_json`：标签数组
-- `source`、`speaker`
-- `status`：`pending` / `completed`
-- `reminded_at`、`created_at`、`completed_at`
+- 语音采集保持字面量 `robot.capture_utterance(timeout)` 和 `robot.capture_utterance()`，PrimeConsole 可识别 `audio.capture / prime.audio.capture`。
+- 没有该接口时回退 `robot.wait("asr", timeout)`。
+- 主循环默认每 20 秒读取本地 SQLite 到期事项，与 iPad 是否前台无关。
+- 提醒成功后标记 `reminded_at`，避免重复播报。
+- 可选 `DEF_APPROACH_URL` 导航桥接，未配置则原地播报。
 
-### meetings
+## 安全边界
 
-- `id`、`client_id`
-- `title`、`summary`
-- `decisions_json`
-- `action_items_json`：`task`、`owner`、`due_at`、`due_display`
-- `participants_json`
-- `transcript_json`：原始发言数组 `{speaker, text}`
-- `source`、`created_at`
-
-## 中文时间与本地会议规则
-
-- 明确日期、星期、今天/明天/后天、今晚/明早/明晚。
-- 中文数字与阿拉伯数字钟点、`15:30`、半/一刻/三刻、上午/下午/中午/晚上。
-- 未说明上午或下午且钟点为 1–7 点时，按下午理解；未说明日期且当天时间已过时，顺延到次日。
-- “等会/稍后/一会儿”默认 30 分钟后；“马上”默认 10 分钟后。
-- 没有明确时间线索时只加入清单，`due_at = null`。
-- 会议摘要未启用 LLM 时采用“内容摘录 + 规则提取决定/行动项”，不冒充生成式总结。
-
-## 当前边界与后续集成
-
-已具备：
-
-- 语音转写文本采集、中文解析、SQLite、手机 Web、会议文本汇总、到期 TTS、离线队列。
-- 可选 LLM 与原音频无关的文本发送。
-
-需要额外系统能力：
-
-- **移动靠近人：** 需要 ROS 2 导航、地图/停靠点、人体目标选择、避障、急停和到达确认。
-- **逐人会议转写：** 需要 diarization/声纹模型或独立麦克风；当前只接受上游 `speaker` 或“姓名：内容”的显式标签。
-- **原始录音归档：** 需要底层音频接入、加密、授权、保留周期和删除流程。
-- **原生手机 App/推送：** 当前用同一局域网 Web 页面，不依赖第三方消息平台。
-- **长期后台监听：** 受 Skill 会话生命周期约束；默认每次最长 8 小时，平台是否允许常驻需按目标固件验证。
+- 当前 IPC 是可信局域网 HTTP，不是 TLS；配对码防止无授权调用，但不能防止同网段抓包。
+- API Key 必须到机器人端，机器人才能在 iPad 锁屏时独立调用大模型。
+- iPad 使用 Keychain；机器人使用 `0600` 文件；日志不输出 Key。
+- 不能保证所有固件都允许普通 Skill 监听 `8787`；部署前必须真机验证。若平台禁用监听端口，需要改用 ROS 2 常驻服务或平台云端方案。

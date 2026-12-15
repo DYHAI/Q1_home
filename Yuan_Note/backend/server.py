@@ -8,6 +8,7 @@ import hmac
 import json
 import os
 import re
+import socket
 import socketserver
 import sys
 import time
@@ -30,10 +31,11 @@ from .parser import (
     parse_note,
     summarize_meeting_fallback,
 )
+from .settings import RobotSettingsStore, SettingsError
 from .store import YuanNoteStore, to_utc_iso
 
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 MAX_JSON_BYTES = 512 * 1024
 _SOURCE_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 _CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
@@ -108,12 +110,14 @@ class YuanNoteApplication:
         timezone_name: str = DEFAULT_TIMEZONE,
         token: str = "",
         clock: Callable[[], datetime] | None = None,
+        settings_store: RobotSettingsStore | None = None,
     ) -> None:
         self.store = store
         self.llm = llm
         self.timezone_name = timezone_name
         self.token = token.strip()
         self._clock = clock
+        self.settings_store = settings_store
 
     def now(self) -> datetime:
         if self._clock is None:
@@ -126,7 +130,7 @@ class YuanNoteApplication:
     def health(self) -> dict[str, Any]:
         return {
             "ok": True,
-            "service": "yuan-note-backend",
+            "service": "yuan-note-service",
             "version": APP_VERSION,
             "time": self.now().isoformat(timespec="seconds"),
             "timezone": self.timezone_name,
@@ -258,6 +262,50 @@ class YuanNoteApplication:
         data["timezone"] = self.timezone_name
         return data
 
+    def settings_snapshot(self) -> dict[str, Any]:
+        if self.settings_store is None:
+            raise NotFoundError("当前服务未启用机器人本地设置")
+        return {
+            "ok": True,
+            "robot_name": socket.gethostname(),
+            "version": APP_VERSION,
+            "timezone": self.timezone_name,
+            "auth_enabled": bool(self.token),
+            "llm": self.settings_store.llm_snapshot(),
+        }
+
+    def update_llm_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if self.settings_store is None:
+            raise NotFoundError("当前服务未启用机器人本地设置")
+        try:
+            snapshot = self.settings_store.update_llm(
+                base_url=payload.get("base_url", ""),
+                model=payload.get("model", ""),
+                api_key=payload.get("api_key"),
+                clear_api_key=payload.get("clear_api_key", False),
+            )
+        except SettingsError as error:
+            raise ValidationError(str(error), "invalid_llm_settings") from error
+        self.llm = self.settings_store.build_llm_client()
+        return {
+            "ok": True,
+            "llm": snapshot,
+            "message": "大模型配置已保存",
+        }
+
+    def test_llm_connection(self) -> dict[str, Any]:
+        if self.settings_store is None:
+            raise NotFoundError("当前服务未启用机器人本地设置")
+        if self.llm is None or not getattr(self.llm, "available", False):
+            raise ValidationError("尚未配置大模型 Base URL 和模型名称", "llm_not_configured")
+        try:
+            result = self.llm.test_connection()
+        except (LLMError, ValueError, TypeError) as error:
+            raise ValidationError(
+                f"大模型连接测试失败：{error}", "llm_test_failed"
+            ) from error
+        return {"ok": True, "result": result}
+
     def _summarize_with_optional_llm(
         self,
         title: str,
@@ -373,7 +421,7 @@ class YuanNoteHTTPServer(ThreadingHTTPServer):
 
 
 class YuanNoteRequestHandler(BaseHTTPRequestHandler):
-    server_version = "YuanNoteBackend/0.1"
+    server_version = "YuanNoteService/0.2"
     sys_version = ""
 
     @property
@@ -435,10 +483,19 @@ class YuanNoteRequestHandler(BaseHTTPRequestHandler):
             pass
 
     def _send_static_index(self) -> None:
-        index_file = Path(__file__).resolve().parent / "static" / "index.html"
-        try:
-            body = index_file.read_bytes()
-        except OSError:
+        candidates = (
+            Path(__file__).resolve().parent / "static" / "index.html",
+            Path(__file__).resolve().parent.parent / "resource" / "index.html",
+            Path(__file__).resolve().parent.parent.parent / "resource" / "index.html",
+        )
+        body = None
+        for index_file in candidates:
+            try:
+                body = index_file.read_bytes()
+                break
+            except OSError:
+                continue
+        if body is None:
             self._send_error(500, "static_missing", "手机页面文件缺失")
             return
         self.send_response(200)
@@ -477,7 +534,7 @@ class YuanNoteRequestHandler(BaseHTTPRequestHandler):
             401,
             "unauthorized",
             "需要 Yuan_Note 访问令牌",
-            {"WWW-Authenticate": 'Bearer realm="notes"'},
+            {"WWW-Authenticate": 'Bearer realm="yuan-note"'},
         )
         return False
 
@@ -513,7 +570,7 @@ class YuanNoteRequestHandler(BaseHTTPRequestHandler):
             self._send_error(404, "not_found", str(error))
         else:
             print(f"[yuan_note] unexpected request error ({type(error).__name__})", file=sys.stderr)
-            self._send_error(500, "internal_error", "服务内部错误，请查看电脑端日志")
+            self._send_error(500, "internal_error", "服务内部错误，请查看服务端日志")
 
     def do_GET(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlsplit(self.path)
@@ -530,6 +587,9 @@ class YuanNoteRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, self.app.health())
                 return
             if path.startswith("/api/") and not self._require_auth():
+                return
+            if path == "/api/settings":
+                self._send_json(200, self.app.settings_snapshot())
                 return
             if path == "/api/overview":
                 self._send_json(200, self.app.overview())
@@ -582,6 +642,14 @@ class YuanNoteRequestHandler(BaseHTTPRequestHandler):
                 result = self.app.create_meeting(payload)
                 self._send_json(201 if result.get("created") else 200, result)
                 return
+            if path == "/api/settings/llm":
+                result = self.app.update_llm_settings(payload)
+                self._send_json(200, result)
+                return
+            if path == "/api/settings/llm/test":
+                result = self.app.test_llm_connection()
+                self._send_json(200, result)
+                return
             self._send_error(404, "not_found", "接口不存在")
         except Exception as error:  # noqa: BLE001
             self._handle_exception(error)
@@ -612,12 +680,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     store = YuanNoteStore(args.db)
-    llm = None if args.no_llm else LLMClient.from_env()
+    settings_store = RobotSettingsStore(args.db.parent)
+    llm = None if args.no_llm else (
+        settings_store.build_llm_client() or LLMClient.from_env()
+    )
     app = YuanNoteApplication(
         store=store,
         llm=llm,
         timezone_name=args.timezone,
         token=args.token or os.environ.get("YUAN_NOTE_API_TOKEN", ""),
+        settings_store=None if args.no_llm else settings_store,
     )
     server = create_server(app, args.host, args.port)
     host, port = server.server_address[:2]

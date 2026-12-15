@@ -1,28 +1,35 @@
 #!/usr/bin/env python3
-"""Yuan_Note robot runtime for Q1 and T1 Pro.
+"""Standalone Yuan_Note robot runtime for Q1 and T1 Pro.
 
-The robot runtime injects a global ``robot`` object. This file is
-self-contained so it can run directly from an imported RPK.
+The RPK embeds its own local HTTP service, SQLite database, parser and
+optional LLM client. The iPad App connects directly to the robot and never
+requires a computer backend.
 """
 
-import inspect
 import json
 import os
 import re
+import sys
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from urllib import error as urlerror
 from urllib import request as urlrequest
 
 
-# Deployment defaults. On a real robot, edit BACKEND_URL to the LAN address of
-# the computer running Yuan_Note/backend/server.py before packing the RPK.
-DEF_BACKEND_URL = "http://192.168.1.100:8765"
-DEF_API_TOKEN = ""
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from yuan_note_core.runtime import LocalRuntime
+from yuan_note_core.server import NotFoundError, ValidationError
+
+
+# Deployment defaults. Edit DEF_LOCAL_API_TOKEN before real deployment.
+DEF_LOCAL_HOST = "0.0.0.0"
+DEF_LOCAL_PORT = 8787
+DEF_LOCAL_API_TOKEN = "246810"
 DEF_MODE = "menu"
-DEF_OUTBOX_PATH = "/tmp/yuan_note_outbox.jsonl"
 DEF_APPROACH_URL = ""
 DEF_APPROACH_TOKEN = ""
 DEF_APPROACH_TARGET = "主人"
@@ -41,7 +48,7 @@ STOP_RE = re.compile(
     re.IGNORECASE,
 )
 OVERVIEW_RE = re.compile(
-    r"^(?:查看|看看|打开|念一下)?(?:我的|今天的|今天的|全部)?"
+    r"^(?:查看|看看|打开|念一下)?(?:我的|今天的|全部)?"
     r"(?:清单|待办|备忘|备忘录|提醒事项|提醒列表|事项列表)(?:列表)?[。.!！]*$"
 )
 MEETING_RE = re.compile(
@@ -84,10 +91,24 @@ def env_number(name, default, minimum=0.05):
         return float(default)
 
 
-BACKEND_URL = env_text("YUAN_NOTE_BACKEND_URL", DEF_BACKEND_URL).rstrip("/")
-API_TOKEN = env_text("YUAN_NOTE_API_TOKEN", DEF_API_TOKEN)
+def env_int(name, default, minimum=0):
+    raw = os.environ.get(name)
+    if raw is None:
+        return int(default)
+    try:
+        return max(minimum, int(raw))
+    except ValueError:
+        print(f"WARN invalid {name}; using default", flush=True)
+        return int(default)
+
+
+LOCAL_HOST = env_text("YUAN_NOTE_LOCAL_HOST", DEF_LOCAL_HOST)
+LOCAL_PORT = env_int("YUAN_NOTE_LOCAL_PORT", DEF_LOCAL_PORT, 0)
+LOCAL_API_TOKEN = env_text("YUAN_NOTE_LOCAL_API_TOKEN", DEF_LOCAL_API_TOKEN)
+LOCAL_DATA_DIR = env_text("YUAN_NOTE_DATA_DIR", "")
+LOCAL_TIMEZONE = env_text("YUAN_NOTE_TIMEZONE", "Asia/Shanghai")
+LOCAL_LLM_TIMEOUT = env_number("YUAN_NOTE_LLM_TIMEOUT", 15.0, 1.0)
 MODE = env_text("YUAN_NOTE_MODE", DEF_MODE).lower()
-OUTBOX_PATH = env_text("YUAN_NOTE_OUTBOX_PATH", DEF_OUTBOX_PATH)
 APPROACH_URL = env_text("YUAN_NOTE_APPROACH_URL", DEF_APPROACH_URL)
 APPROACH_TOKEN = env_text("YUAN_NOTE_APPROACH_TOKEN", DEF_APPROACH_TOKEN)
 APPROACH_TARGET = env_text("YUAN_NOTE_APPROACH_TARGET", DEF_APPROACH_TARGET)
@@ -102,10 +123,12 @@ REMINDER_SESSION_SECONDS = env_number(
 MEETING_SESSION_SECONDS = env_number(
     "YUAN_NOTE_MEETING_SESSION_SECONDS", DEF_MEETING_SESSION_SECONDS, 0.05
 )
-MEETING_MAX_SEGMENTS = int(
-    env_number("YUAN_NOTE_MEETING_MAX_SEGMENTS", DEF_MEETING_MAX_SEGMENTS, 1)
+MEETING_MAX_SEGMENTS = env_int(
+    "YUAN_NOTE_MEETING_MAX_SEGMENTS", DEF_MEETING_MAX_SEGMENTS, 1
 )
 HTTP_TIMEOUT = env_number("YUAN_NOTE_HTTP_TIMEOUT", DEF_HTTP_TIMEOUT, 0.2)
+
+runtime = None
 
 
 def stamp():
@@ -216,29 +239,6 @@ def play_confirm_motion(model):
         return False
 
 
-def _invoke_capture(fn, timeout):
-    try:
-        signature = inspect.signature(fn)
-        positional = [
-            parameter
-            for parameter in signature.parameters.values()
-            if parameter.kind
-            in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
-        ]
-        has_varargs = any(
-            parameter.kind == parameter.VAR_POSITIONAL
-            for parameter in signature.parameters.values()
-        )
-        if has_varargs or positional:
-            return fn(timeout)
-        return fn()
-    except (TypeError, ValueError):
-        try:
-            return fn(timeout)
-        except TypeError:
-            return fn()
-
-
 def _normalize_capture(result, fallback_speaker=""):
     if not result:
         return None
@@ -285,145 +285,42 @@ def _normalize_capture(result, fallback_speaker=""):
 
 
 def capture_utterance(timeout):
-    fn = getattr(robot, "capture_utterance", None)
+    """Call the robot platform ASR directly, with compatible fallbacks."""
+    source = "capture_utterance"
     try:
-        if callable(fn):
-            result = _invoke_capture(fn, timeout)
+        if callable(getattr(robot, "capture_utterance", None)):
+            # Keep these direct calls literal so PrimeConsole recognizes
+            # .capture_utterance( as audio.capture / prime.audio.capture.
+            try:
+                result = robot.capture_utterance(timeout)
+            except TypeError:
+                result = robot.capture_utterance()
         else:
             wait_fn = getattr(robot, "wait", None)
             if not callable(wait_fn):
                 log_event("ASR_UNAVAILABLE", reason="no_capture_api")
                 return None
-            result = wait_fn("asr", timeout)
+            source = "wait_asr"
+            result = robot.wait("asr", timeout)
     except Exception as error:
         log_event("ASR_ERROR", error=type(error).__name__)
         return None
-    return _normalize_capture(result)
+    normalized = _normalize_capture(result)
+    if normalized:
+        log_event(
+            "ASR_CAPTURED",
+            source=source,
+            chars=len(normalized["text"]),
+            speaker=bool(normalized.get("speaker")),
+        )
+    return normalized
 
 
-class ApiError(Exception):
-    def __init__(self, message, status=None):
-        super().__init__(message)
-        self.status = status
-
-    @property
-    def permanent(self):
-        return self.status is not None and 400 <= self.status < 500 and self.status != 429
-
-
-def api_request(method, path, payload=None, timeout=None):
-    url = BACKEND_URL + path
-    body = None
-    headers = {"Accept": "application/json"}
-    if payload is not None:
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        headers["Content-Type"] = "application/json"
-    if API_TOKEN:
-        headers["Authorization"] = "Bearer " + API_TOKEN
-    request = urlrequest.Request(url, data=body, headers=headers, method=method)
-    try:
-        with urlrequest.urlopen(
-            request, timeout=timeout if timeout is not None else HTTP_TIMEOUT
-        ) as response:
-            raw = response.read(2_000_000).decode("utf-8", errors="replace")
-    except urlerror.HTTPError as error:
-        message = f"HTTP {error.code}"
-        try:
-            data = json.loads(error.read(100_000).decode("utf-8", errors="replace"))
-            message = data.get("error", {}).get("message") or message
-        except Exception:
-            pass
-        raise ApiError(message, status=error.code) from error
-    except (urlerror.URLError, TimeoutError, OSError) as error:
-        raise ApiError("无法连接 Yuan Note 后端", status=None) from error
-    if not raw.strip():
-        return {}
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as error:
-        raise ApiError("Yuan Note 后端返回了无效数据") from error
-    if not isinstance(data, dict):
-        raise ApiError("Yuan Note 后端返回格式不正确")
-    return data
-
-
-def queue_outbox(method, path, payload):
-    record = {
-        "method": method,
-        "path": path,
-        "payload": payload or {},
-        "queued_at": datetime.now().isoformat(timespec="seconds"),
-    }
-    outbox = Path(OUTBOX_PATH)
-    try:
-        outbox.parent.mkdir(parents=True, exist_ok=True)
-        with outbox.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-        try:
-            os.chmod(outbox, 0o600)
-        except OSError:
-            pass
-        log_event("OUTBOX_QUEUED", method=method, path=path)
-        return True
-    except OSError as error:
-        log_event("OUTBOX_ERROR", error=type(error).__name__)
-        return False
-
-
-def flush_outbox():
-    outbox = Path(OUTBOX_PATH)
-    if not outbox.is_file():
-        return 0
-    try:
-        lines = outbox.read_text(encoding="utf-8").splitlines()
-    except OSError as error:
-        log_event("OUTBOX_READ_ERROR", error=type(error).__name__)
-        return 0
-    if not lines:
-        return 0
-    remaining = []
-    flushed = 0
-    stop = False
-    for raw_line in lines:
-        if stop:
-            remaining.append(raw_line)
-            continue
-        try:
-            record = json.loads(raw_line)
-            method = record["method"]
-            path = record["path"]
-            payload = record.get("payload") or {}
-        except (json.JSONDecodeError, KeyError, TypeError):
-            log_event("OUTBOX_DROP", reason="invalid_line")
-            continue
-        try:
-            api_request(method, path, payload if method != "GET" else None)
-            flushed += 1
-        except ApiError as error:
-            if error.permanent:
-                log_event("OUTBOX_DROP", status=error.status, path=path)
-            else:
-                remaining.append(raw_line)
-                stop = True
-        except Exception:
-            remaining.append(raw_line)
-            stop = True
-    try:
-        if remaining:
-            temporary = outbox.with_suffix(outbox.suffix + ".tmp")
-            temporary.write_text("\n".join(remaining) + "\n", encoding="utf-8")
-            os.replace(temporary, outbox)
-            try:
-                os.chmod(outbox, 0o600)
-            except OSError:
-                pass
-        else:
-            outbox.unlink(missing_ok=True)
-    except OSError as error:
-        log_event("OUTBOX_WRITE_ERROR", error=type(error).__name__)
-    if flushed:
-        log_event("OUTBOX_FLUSHED", count=flushed)
-    return flushed
+def _service_error(error):
+    if isinstance(error, (ValidationError, NotFoundError)):
+        return str(error)
+    log_event("LOCAL_STORE_ERROR", error=type(error).__name__)
+    return "本地数据服务暂时不可用，请稍后再试。"
 
 
 def post_note(text, speaker="", source="robot"):
@@ -434,18 +331,10 @@ def post_note(text, speaker="", source="robot"):
         "client_id": uuid.uuid4().hex,
     }
     try:
-        data = api_request("POST", "/api/notes", payload)
-        return {"ok": True, "queued": False, "data": data}
-    except ApiError as error:
-        if error.permanent:
-            return {"ok": False, "error": error.message if hasattr(error, "message") else str(error)}
-        if queue_outbox("POST", "/api/notes", payload):
-            return {
-                "ok": True,
-                "queued": True,
-                "feedback": "网络暂时不可用，这条记录已先保存在机器人本地，稍后会自动同步。",
-            }
-        return {"ok": False, "error": "网络不可用，而且本地暂存失败，请稍后再试。"}
+        data = runtime.app.create_note(payload)
+        return {"ok": True, "data": data}
+    except Exception as error:
+        return {"ok": False, "error": _service_error(error)}
 
 
 def post_meeting(title, lines, source="robot"):
@@ -456,35 +345,25 @@ def post_meeting(title, lines, source="robot"):
         "client_id": uuid.uuid4().hex,
     }
     try:
-        data = api_request("POST", "/api/meetings", payload)
-        return {"ok": True, "queued": False, "data": data}
-    except ApiError as error:
-        if error.permanent:
-            return {"ok": False, "error": str(error)}
-        if queue_outbox("POST", "/api/meetings", payload):
-            return {
-                "ok": True,
-                "queued": True,
-                "feedback": "网络暂时不可用，本次会议已保存在机器人本地，稍后会自动同步。",
-            }
-        return {"ok": False, "error": "网络不可用，而且本地暂存失败，请稍后再试。"}
+        data = runtime.app.create_meeting(payload)
+        return {"ok": True, "data": data}
+    except Exception as error:
+        return {"ok": False, "error": _service_error(error)}
 
 
 def get_due_notes():
     try:
-        data = api_request("GET", "/api/due")
-        return data.get("items") or []
-    except ApiError:
+        return runtime.app.due_notes(None).get("items") or []
+    except Exception as error:
+        log_event("DUE_QUERY_ERROR", error=type(error).__name__)
         return None
 
 
 def mark_reminded(note_id):
-    path = f"/api/notes/{int(note_id)}/reminded"
     try:
-        api_request("POST", path, {})
-    except ApiError as error:
-        if not error.permanent:
-            queue_outbox("POST", path, {})
+        runtime.app.mark_reminded(int(note_id))
+    except Exception as error:
+        log_event("REMINDED_MARK_ERROR", error=type(error).__name__)
 
 
 def request_approach(note):
@@ -535,9 +414,9 @@ def process_due_notes(notes, announced_ids, model):
             continue
         arrived = request_approach(note)
         if arrived:
-            text = f"提醒时间到了，我来提醒你：{task}。完成后可以在手机上勾选。"
+            text = f"提醒时间到了，我来提醒你：{task}。完成后可以在 iPad 上勾选。"
         else:
-            text = f"提醒时间到了：{task}。完成后可以在手机上勾选。"
+            text = f"提醒时间到了：{task}。完成后可以在 iPad 上勾选。"
         spoken = say(text)
         announced_ids.add(note_id)
         if spoken:
@@ -551,11 +430,11 @@ def process_due_notes(notes, announced_ids, model):
 
 def show_overview():
     try:
-        overview = api_request("GET", "/api/overview")
-        notes = api_request("GET", "/api/notes?status=pending").get("items") or []
-    except ApiError as error:
-        say("暂时无法连接 Yuan Note 服务，请检查网络。")
-        log_event("OVERVIEW_FAILED", status=error.status)
+        overview = runtime.app.overview()
+        notes = runtime.app.list_notes("pending").get("items") or []
+    except Exception as error:
+        say(_service_error(error))
+        log_event("OVERVIEW_FAILED", error=type(error).__name__)
         return False
     pending = int(overview.get("pending") or 0)
     overdue = int(overview.get("overdue") or 0)
@@ -635,10 +514,7 @@ def run_note_flow(model, initial_text=None, initial_speaker=""):
     if not result.get("ok"):
         say(result.get("error") or "记录失败，请稍后重试。")
         return False
-    if result.get("queued"):
-        say(result["feedback"])
-    else:
-        say(result.get("data", {}).get("feedback") or "已记录。")
+    say(result.get("data", {}).get("feedback") or "已记录。")
     play_confirm_motion(model)
     return True
 
@@ -652,10 +528,7 @@ def run_meeting_flow(model, initial_title=""):
     started = time.monotonic()
     deadline = started + MEETING_SESSION_SECONDS
     empty_rounds = 0
-    while (
-        time.monotonic() < deadline
-        and len(lines) < MEETING_MAX_SEGMENTS
-    ):
+    while time.monotonic() < deadline and len(lines) < MEETING_MAX_SEGMENTS:
         remaining = max(0.05, deadline - time.monotonic())
         captured = capture_utterance(min(CAPTURE_TIMEOUT, remaining))
         if not captured:
@@ -689,10 +562,7 @@ def run_meeting_flow(model, initial_title=""):
     if not result.get("ok"):
         say(result.get("error") or "会议保存失败，请稍后重试。")
         return False
-    if result.get("queued"):
-        say(result["feedback"])
-    else:
-        say(f"会议记录已保存，共 {len(lines)} 段发言。手机端已生成会议文档。")
+    say(f"会议记录已保存，共 {len(lines)} 段发言。iPad 端已更新会议文档。")
     play_confirm_motion(model)
     return True
 
@@ -729,8 +599,6 @@ def handle_command(captured, model, announced_ids):
         and not SMALL_TALK_RE.match(normalized)
         and not normalized.endswith(("?", "？"))
     ):
-        # A wake-word utterance inside the Yuan_Note menu is treated as dictated
-        # note content even if the user omits "记一下".
         run_note_flow(model, initial_text=raw_text, initial_speaker=speaker)
         return "ok"
     return None
@@ -749,7 +617,7 @@ def run_companion(model):
             due = get_due_notes()
             if due is None:
                 if not warned:
-                    say("暂时无法连接 Yuan Note 服务，我会继续重试。")
+                    say("本地数据服务暂时不可用，我会继续重试。")
                     warned = True
             else:
                 warned = False
@@ -777,7 +645,7 @@ def run_reminder_mode(model):
         due = get_due_notes()
         if due is None:
             if not warned:
-                say("暂时无法连接 Yuan Note 服务，我会继续重试。")
+                say("本地数据服务暂时不可用，我会继续重试。")
                 warned = True
         else:
             warned = False
@@ -786,25 +654,56 @@ def run_reminder_mode(model):
     say("本次提醒守护结束。")
 
 
+def start_local_runtime():
+    global runtime
+    runtime = LocalRuntime(
+        data_dir=LOCAL_DATA_DIR or None,
+        host=LOCAL_HOST,
+        port=LOCAL_PORT,
+        api_token=LOCAL_API_TOKEN,
+        timezone_name=LOCAL_TIMEZONE,
+        default_llm_timeout=LOCAL_LLM_TIMEOUT,
+    )
+    try:
+        actual_port = runtime.start_server()
+        log_event(
+            "LOCAL_SERVER_READY",
+            host=LOCAL_HOST,
+            port=actual_port,
+            auth=bool(LOCAL_API_TOKEN),
+            data_dir=runtime.data_dir,
+        )
+        return True
+    except OSError as error:
+        log_event("LOCAL_SERVER_ERROR", port=LOCAL_PORT, error=type(error).__name__)
+        return False
+
+
 def main():
     model = detect_robot_family()
     log_event("YUAN_NOTE_START", mode=MODE, model=model)
-    if not BACKEND_URL or "192.168.1.100" in BACKEND_URL:
-        log_event("CONFIG_WARN", reason="edit_DEF_BACKEND_URL_for_real_robot")
-    flush_outbox()
-    if MODE == "note":
-        run_note_flow(model)
-    elif MODE == "meeting":
-        run_meeting_flow(model, "")
-    elif MODE == "reminder":
-        run_reminder_mode(model)
-    elif MODE == "overview":
-        show_overview()
-    elif MODE in ("menu", "companion", "home"):
-        run_companion(model)
+    server_ready = start_local_runtime()
+    if not server_ready:
+        say("本地服务启动失败，iPad 暂时无法连接，请检查端口。")
     else:
-        log_event("MODE_WARN", value=safe_short(MODE))
-        run_companion(model)
+        log_event("LOCAL_SERVER_INFO", pairing_required=bool(LOCAL_API_TOKEN))
+    try:
+        if MODE == "note":
+            run_note_flow(model)
+        elif MODE == "meeting":
+            run_meeting_flow(model, "")
+        elif MODE == "reminder":
+            run_reminder_mode(model)
+        elif MODE == "overview":
+            show_overview()
+        elif MODE in ("menu", "companion", "home"):
+            run_companion(model)
+        else:
+            log_event("MODE_WARN", value=safe_short(MODE))
+            run_companion(model)
+    finally:
+        if runtime is not None:
+            runtime.close()
     log_event("YUAN_NOTE_DONE", model=model)
 
 

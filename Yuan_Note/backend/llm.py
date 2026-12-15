@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -76,19 +77,13 @@ class LLMClient:
             return self.base_url
         return self.base_url + "/chat/completions"
 
-    def _chat_json(self, system_prompt: str, user_payload: dict[str, Any]) -> dict[str, Any]:
+    def _chat_content(self, messages: list[dict[str, str]]) -> str:
         if not self.available:
             raise LLMError("大模型尚未配置")
         payload = {
             "model": self.model,
             "temperature": 0.1,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {
-                    "role": "user",
-                    "content": json.dumps(user_payload, ensure_ascii=False),
-                },
-            ],
+            "messages": messages,
         }
         request = urllib.request.Request(
             self._endpoint(),
@@ -108,6 +103,10 @@ class LLMClient:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 body = response.read(2_000_000).decode("utf-8", errors="replace")
         except urllib.error.HTTPError as error:
+            try:
+                error.close()
+            except Exception:
+                pass
             raise LLMError(f"大模型接口返回 HTTP {error.code}") from error
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             raise LLMError("无法连接大模型接口") from error
@@ -117,7 +116,39 @@ class LLMClient:
             content = parsed["choices"][0]["message"]["content"]
         except (json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
             raise LLMError("大模型接口响应格式不兼容") from error
+        if not isinstance(content, str) or not content.strip():
+            raise LLMError("大模型返回内容为空")
+        return content
+
+    def _chat_json(self, system_prompt: str, user_payload: dict[str, Any]) -> dict[str, Any]:
+        content = self._chat_content(
+            [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": json.dumps(user_payload, ensure_ascii=False),
+                },
+            ]
+        )
         return _extract_json_object(content)
+
+    def test_connection(self) -> dict[str, Any]:
+        started = time.monotonic()
+        content = self._chat_content(
+            [
+                {
+                    "role": "system",
+                    "content": "这是 API 连通性测试，请只回复 OK。",
+                },
+                {"role": "user", "content": "ping"},
+            ]
+        )
+        return {
+            "ok": True,
+            "model": self.model,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "reply": content.strip()[:80],
+        }
 
     def parse_note(self, text: str, now: datetime, timezone_name: str) -> dict[str, Any]:
         system_prompt = (
