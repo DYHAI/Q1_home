@@ -1,6 +1,6 @@
 ---
 name: Yuan_Note
-description: Yuan_Note，机器人本地语音备忘录与会议助手。直接调用平台 ASR，在机器人内部运行解析、SQLite、HTTP 服务与大模型客户端，供 iPad App 直连和配置。
+description: Yuan_Note，家庭语音备忘录与会议纪要助手。核心功能包括语音记录、待办清单、到期提醒、挥手反馈、可选大模型解析和会议摘要。
 ---
 
 # Yuan_Note

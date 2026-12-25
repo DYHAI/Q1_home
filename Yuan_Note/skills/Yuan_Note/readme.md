@@ -17,7 +17,7 @@
 ## 运行时会做什么
 
 1. 启动嵌入式 HTTP 服务，输出日志 `LOCAL_SERVER_READY`。
-2. 直接调用 `robot.capture_utterance(...)` 获取 ASR 文本，兼容无参数签名和 `robot.wait("asr", timeout)`。
+2. 优先调用 `robot.capture_utterance(...)`；Lumina 回退使用 `robot.wait("asr_heard")` 加 `robot.get_asr_result()` 获取最终转写文本。
 3. 在机器人本地解析、保存和提醒，不需要电脑。
 4. 接受 iPad App 的配对请求和模型配置：
    - `GET /api/settings`

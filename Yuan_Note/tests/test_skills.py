@@ -432,7 +432,7 @@ class SkillStandaloneFlowTest(unittest.TestCase):
         env = self.env("reminder")
         env["YUAN_NOTE_REMINDER_SESSION_SECONDS"] = "0.16"
         run_skill(robot, env)
-        self.assertTrue(any("提醒时间到了：吃药" in line for line in robot.tts))
+        self.assertTrue(any("主人，请你吃药好不好。" in line for line in robot.tts))
         store = self.load_store()
         try:
             note = store.list_notes("pending", datetime.now(timezone.utc))[0]
@@ -494,9 +494,13 @@ class SkillStandaloneFlowTest(unittest.TestCase):
         robot = FakeRobot()
         robot.capture_utterance = None
         pending = ["记一下，要买牛奶和鸡蛋。"]
-        robot.wait = lambda kind, seconds: (
-            pending.pop(0) if kind == "asr" and pending else None
+        robot.wait = lambda kind, seconds: bool(
+            kind == "asr_heard" and pending
         )
+        robot.get_asr_result = lambda: {
+            "text": pending.pop(0),
+            "is_final": True,
+        }
         run_skill(robot, self.env("note"))
         store = self.load_store()
         try:

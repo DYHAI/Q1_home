@@ -41,7 +41,8 @@ DEF_MEETING_MAX_SEGMENTS = 200
 DEF_HTTP_TIMEOUT = 6
 
 WAKE_RE = re.compile(
-    r"^\s*(?:你好[，,、\s]*)?(?:小元小元|小元|启元机器人|启元)[，,、：:\s]*"
+    r"^\s*(?:你好[，,、\s]*)?(?:(?:小元小元|小元|启元机器人|启元)|"
+    r"(?:启仔启仔|启仔))[，,、：:\s]*"
 )
 STOP_RE = re.compile(
     r"^(?:退出|结束|关闭|取消|停止|再见)(?:\s*(?:yuan[_ ]?note|笔记|备忘录))?[。.!！]*$",
@@ -154,7 +155,8 @@ def detect_robot_family():
             value = ""
         if "q1" in value:
             return "q1"
-        return "t1_pro"
+        if "biped" in value or "quadruped" in value:
+            return "t1_pro"
     return "q1"
 
 
@@ -197,7 +199,20 @@ def say(text):
     play = getattr(robot, "play_tts", None)
     if callable(play):
         try:
-            play(text)
+            try:
+                result = play(
+                    text,
+                    domain="yuan-note",
+                    trace_id="yuan-%d" % int(time.time() * 1000),
+                    priority_level=8,
+                    is_interrupted=True,
+                )
+            except TypeError:
+                # Compatibility for older runtimes and local simulators.
+                result = play(text)
+            if result is False:
+                log_event("TTS_REJECTED", reason="play_tts_returned_false")
+                return False
             _wait_for_tts(text)
             return True
         except Exception as error:
@@ -300,8 +315,16 @@ def capture_utterance(timeout):
             if not callable(wait_fn):
                 log_event("ASR_UNAVAILABLE", reason="no_capture_api")
                 return None
-            source = "wait_asr"
-            result = robot.wait("asr", timeout)
+            source = "asr_heard"
+            heard = robot.wait("asr_heard", timeout)
+            if not heard:
+                return None
+            if callable(getattr(robot, "get_asr_result", None)):
+                result = robot.get_asr_result()
+            elif isinstance(heard, (dict, str, bytes)):
+                result = heard
+            else:
+                result = None
     except Exception as error:
         log_event("ASR_ERROR", error=type(error).__name__)
         return None
@@ -413,10 +436,11 @@ def process_due_notes(notes, announced_ids, model):
         if not task:
             continue
         arrived = request_approach(note)
+        task_for_speech = task.rstrip("。.!！")
         if arrived:
-            text = f"提醒时间到了，我来提醒你：{task}。完成后可以在 iPad 上勾选。"
+            text = f"主人，我来啦，请你{task_for_speech}好不好。"
         else:
-            text = f"提醒时间到了：{task}。完成后可以在 iPad 上勾选。"
+            text = f"主人，请你{task_for_speech}好不好。"
         spoken = say(text)
         announced_ids.add(note_id)
         if spoken:
@@ -510,6 +534,7 @@ def run_note_flow(model, initial_text=None, initial_speaker=""):
         text = captured["text"]
         speaker = captured.get("speaker", "")
 
+    say("好的，我记一下。")
     result = post_note(text, speaker)
     if not result.get("ok"):
         say(result.get("error") or "记录失败，请稍后重试。")
@@ -632,7 +657,11 @@ def run_companion(model):
             if action == "exit":
                 break
         else:
-            wait_seconds(min(POLL_SECONDS, max(0.03, deadline - time.monotonic())))
+            # Keep listening continuously. Previously this branch slept for
+            # POLL_SECONDS after every 8-second ASR timeout, leaving a long
+            # window where the built-in assistant answered and Yuan_Note
+            # never received the user's command.
+            wait_seconds(0.05)
     say("Yuan Note 本次运行结束。")
 
 

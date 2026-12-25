@@ -17,12 +17,12 @@ RELEASE_TARGETS = (
     (
         "Yuan_Note_Q1.rpk",
         "q1",
-        "Yuan_Note，Q1 机器人本地直连、平台 ASR、大模型配置与会议纪要。",
+        "Yuan_Note，Q1 家庭语音备忘录、待办清单与到期提醒、可选大模型解析、会议纪要。",
     ),
     (
         "Yuan_Note_T1_Pro.rpk",
         "t1",
-        "Yuan_Note，T1 Pro 机器人本地直连、平台 ASR、大模型配置与会议纪要。",
+        "Yuan_Note，T1 Pro 家庭语音备忘录、待办清单与到期提醒、可选大模型解析、会议纪要。",
     ),
 )
 _FIXED_ZIP_TIME = (2026, 12, 15, 0, 0, 0)

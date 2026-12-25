@@ -1,6 +1,6 @@
 package_name: Yuan_Note
 version: "0.2.0"
-description: Yuan_Note，机器人本地直连、平台 ASR、大模型配置与会议纪要。
+description: Yuan_Note，家庭语音备忘录、待办清单与到期提醒、可选大模型解析、会议纪要。
 author: yuan-note-lab
 robot_model: q1
 sdk_version: v1.0.0

@@ -2,6 +2,18 @@
 
 面向家庭办公、孩子写作业和小型会议的机器人语音备忘录 Skill。`v0.2.0` 采用 **机器人本地直连模式**：机器人自己运行解析器、SQLite、HTTP API 和可选大模型客户端，iPad App 直接连接机器人，不再需要电脑后端。
 
+产品定位、能力现状、声明边界和后续路线见 [产品说明书](docs/product-manual.md)。
+
+## 界面预览
+
+<p align="center">
+  <img src="docs/images/app-icon.png" width="180" alt="小元小熊 App 图标">
+</p>
+
+<p align="center"><sub>小元小熊 App Icon</sub></p>
+
+![Yuan_Note 家庭可爱版 iPad App 界面](docs/images/app-screenshot.png)
+
 ## 当前架构
 
 ```text
@@ -47,7 +59,8 @@ Yuan_Note/
 ├── README.md
 ├── docs/
 │   ├── architecture.md             # 机器人本地直连数据流与 API
-│   └── deployment.md               # 真机和 iPad 部署验收
+│   ├── deployment.md               # 真机和 iPad 部署验收
+│   └── product-manual.md           # 产品定位、能力现状与路线图
 ├── skills/
 │   └── Yuan_Note/
 │       ├── cfg/pkg.yaml

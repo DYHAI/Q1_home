@@ -5,83 +5,103 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var isLoading = true
     @State private var errorMessage: String?
+    private let warmBackground = Color(red: 1.0, green: 0.973, blue: 0.925)
+    private let warmAccent = Color(red: 0.95, green: 0.43, blue: 0.30)
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(
-                    red: 0.957,
-                    green: 0.941,
-                    blue: 0.906
-                )
+        ZStack {
+            warmBackground
                 .ignoresSafeArea()
 
-                if let url = model.robotURL {
-                    WebView(
-                        url: url,
-                        pairingCode: model.pairingCode,
-                        reloadNonce: model.reloadNonce,
-                        isLoading: $isLoading,
-                        errorMessage: $errorMessage
-                    )
-                    .id(model.sessionInstanceID)
-                    .opacity(errorMessage == nil ? 1 : 0.12)
-                    .allowsHitTesting(errorMessage == nil)
+            if let url = model.robotURL {
+                WebView(
+                    url: url,
+                    pairingCode: model.pairingCode,
+                    reloadNonce: model.reloadNonce,
+                    isLoading: $isLoading,
+                    errorMessage: $errorMessage
+                )
+                .id(model.sessionInstanceID)
+                .opacity(errorMessage == nil ? 1 : 0.12)
+                .allowsHitTesting(errorMessage == nil)
 
-                    if isLoading && errorMessage == nil {
-                        loadingBadge
-                    }
-
-                    if let errorMessage {
-                        connectionError(message: errorMessage, url: url)
-                    }
-                } else {
-                    invalidURLCard
+                if isLoading && errorMessage == nil {
+                    loadingBadge
                 }
-            }
-            .navigationTitle("Yuan_Note")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarBackground(Color.white.opacity(0.86), for: .navigationBar)
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(action: reload) {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .accessibilityLabel("刷新")
 
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Label("设置", systemImage: "gearshape")
-                    }
-                    .accessibilityLabel("机器人直连设置")
+                if let errorMessage {
+                    connectionError(message: errorMessage, url: url)
                 }
-            }
-            .sheet(isPresented: $showSettings) {
-                ConnectionSettingsView()
-                    .environmentObject(model)
-            }
-            .onChange(of: model.reloadNonce) { _, _ in
-                errorMessage = nil
-                isLoading = true
+            } else {
+                invalidURLCard
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if model.robotURL != nil && errorMessage == nil {
+                HStack(spacing: 8) {
+                    floatingButton(
+                        action: reload,
+                        systemImage: "arrow.clockwise",
+                        accessibilityLabel: "刷新"
+                    )
+                    floatingButton(
+                        action: { showSettings = true },
+                        systemImage: "gearshape",
+                        accessibilityLabel: "机器人直连设置"
+                    )
+                }
+                .padding(.top, 10)
+                .padding(.trailing, 18)
+            }
+        }
+        .sheet(isPresented: $showSettings) {
+            ConnectionSettingsView()
+                .environmentObject(model)
+        }
+        .onChange(of: model.reloadNonce) { _, _ in
+            errorMessage = nil
+            isLoading = true
+        }
+    }
+
+    private func floatingButton(
+        action: @escaping () -> Void,
+        systemImage: String,
+        accessibilityLabel: String
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(warmAccent)
+                .frame(width: 42, height: 42)
+                .background(Color.white.opacity(0.9), in: Circle())
+                .overlay {
+                    Circle()
+                        .stroke(Color(red: 1.0, green: 0.84, blue: 0.70), lineWidth: 1.5)
+                }
+                .shadow(color: Color(red: 0.52, green: 0.34, blue: 0.22).opacity(0.14), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
     }
 
     private var loadingBadge: some View {
         VStack(spacing: 10) {
             ProgressView()
                 .controlSize(.large)
-                .tint(Color(red: 0.12, green: 0.35, blue: 0.29))
+                .tint(warmAccent)
             Text("正在连接机器人本地服务…")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(red: 0.12, green: 0.35, blue: 0.29))
+                .foregroundStyle(Color(red: 0.47, green: 0.36, blue: 0.29))
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 20)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.09), radius: 20, y: 8)
+        .background(Color.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color(red: 1.0, green: 0.87, blue: 0.75), lineWidth: 1.5)
+        }
+        .shadow(color: Color(red: 0.52, green: 0.34, blue: 0.22).opacity(0.12), radius: 20, y: 8)
     }
 
     private func connectionError(message: String, url: URL) -> some View {
@@ -89,7 +109,7 @@ struct ContentView: View {
             HStack(spacing: 10) {
                 Image(systemName: "wifi.exclamationmark")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(Color(red: 0.65, green: 0.26, blue: 0.20))
+                    .foregroundStyle(.red)
                 Text("无法连接机器人本地服务")
                     .font(.title3.weight(.bold))
             }
@@ -119,7 +139,7 @@ struct ContentView: View {
                     Label("重试", systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Color(red: 0.12, green: 0.35, blue: 0.29))
+                .tint(warmAccent)
 
                 Button {
                     showSettings = true
@@ -144,7 +164,7 @@ struct ContentView: View {
         VStack(spacing: 14) {
             Image(systemName: "link.badge.plus")
                 .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(Color(red: 0.12, green: 0.35, blue: 0.29))
+                .foregroundStyle(warmAccent)
             Text("机器人地址无效")
                 .font(.title3.weight(.bold))
             Text(model.robotURLString)
@@ -154,7 +174,7 @@ struct ContentView: View {
                 showSettings = true
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color(red: 0.12, green: 0.35, blue: 0.29))
+            .tint(warmAccent)
         }
         .padding(26)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -226,7 +246,7 @@ struct ConnectionSettingsView: View {
                             "已连接：\(remoteRobotName) · v\(remoteRobotVersion)",
                             systemImage: "checkmark.circle.fill"
                         )
-                        .foregroundStyle(Color(red: 0.12, green: 0.35, blue: 0.29))
+                        .foregroundStyle(.green)
                     }
                 } header: {
                     Text("机器人直连")
@@ -277,7 +297,7 @@ struct ConnectionSettingsView: View {
                                 "机器人已保存 API Key",
                                 systemImage: "checkmark.shield.fill"
                             )
-                            .foregroundStyle(Color(red: 0.12, green: 0.35, blue: 0.29))
+                            .foregroundStyle(.green)
                         }
                     } else {
                         Text("关闭大模型后，机器人使用本地时间解析和规则会议摘要。")
@@ -319,6 +339,7 @@ struct ConnectionSettingsView: View {
                 }
                 .font(.footnote)
             }
+            .tint(Color(red: 0.95, green: 0.43, blue: 0.30))
             .navigationTitle("Yuan_Note 机器人直连")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -359,18 +380,18 @@ struct ConnectionSettingsView: View {
         case .success(let message):
             Section {
                 Label(message, systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(Color(red: 0.12, green: 0.35, blue: 0.29))
+                    .foregroundStyle(.green)
             }
         case .warning(let message):
             Section {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color(red: 0.70, green: 0.42, blue: 0.10))
+                    .foregroundStyle(.orange)
                     .textSelection(.enabled)
             }
         case .failure(let message):
             Section {
                 Label(message, systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(Color(red: 0.65, green: 0.26, blue: 0.20))
+                    .foregroundStyle(.red)
                     .textSelection(.enabled)
             }
         }

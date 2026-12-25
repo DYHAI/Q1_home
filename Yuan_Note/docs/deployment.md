@@ -164,6 +164,6 @@ iPad App 临时填写电脑 IP 和端口 `8787`、配对码 `246810`，即可验
 - **App 连不上机器人：** 检查 Wi-Fi、机器人 IP、`LOCAL_SERVER_READY` 日志和 8787 端口。
 - **配对码错误：** 核对 `DEF_LOCAL_API_TOKEN` 与 App 输入。
 - **大模型测试失败：** 核对 Base URL 是否包含兼容路径（例如 `/v1`）、模型名称、Key 及机器人外网连接。
-- **语音没有结果：** 确认 PrimeConsole 识别了 `audio.capture`，并检查固件是否开放 `capture_utterance` / `wait("asr")`。
+- **语音没有结果：** 确认 PrimeConsole 识别了 `audio.capture`，并检查 Lumina 的 `wait("asr_heard")` 与 `get_asr_result()` 是否返回最终文本。
 - **iPad 锁屏后不提醒：** 这是异常；提醒应由机器人本地服务独立完成。检查 Skill 是否仍在运行以及平台是否终止了会话。
 - **局域网安全：** 当前 HTTP 配置通道不加密，只在可信 Wi-Fi 使用，正式部署前更换默认配对码。

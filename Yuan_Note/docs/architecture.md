@@ -7,7 +7,7 @@
    │
    ▼
 机器人平台 ASR
-robot.capture_utterance(...) / wait("asr")
+robot.capture_utterance(...) / wait("asr_heard") + get_asr_result()
    │ 转写文本
    ▼
 Yuan_Note Skill（Q1 / T1 Pro）
@@ -135,7 +135,7 @@ API 响应只返回 `has_api_key: true/false`，不返回 Key 本身。
 ## 平台 ASR 与提醒
 
 - 语音采集保持字面量 `robot.capture_utterance(timeout)` 和 `robot.capture_utterance()`，PrimeConsole 可识别 `audio.capture / prime.audio.capture`。
-- 没有该接口时回退 `robot.wait("asr", timeout)`。
+- 没有该接口时回退 `robot.wait("asr_heard", timeout)`，再调用 `robot.get_asr_result()` 获取最终转写文本。
 - 主循环默认每 20 秒读取本地 SQLite 到期事项，与 iPad 是否前台无关。
 - 提醒成功后标记 `reminded_at`，避免重复播报。
 - 可选 `DEF_APPROACH_URL` 导航桥接，未配置则原地播报。
